@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Start CARLA headless as the non-root "carla" user.
+# Usage: carla-server [CARLA options]   |   carla-server stop
+set -euo pipefail
+CARLA_DIR=${CARLA_DIR:-/workspace/carla}
+PORT=2000
+
+if [ "${1:-}" = stop ]; then
+  if pkill -u carla -f CarlaUE4; then echo "CARLA stopped."; else echo "CARLA is not running."; fi
+  exit 0
+fi
+
+if [ -n "$(ss -Hltn "sport = :$PORT")" ]; then
+  echo "CARLA is already running (port $PORT is in use)."
+  exit 0
+fi
+
+run=(env HOME=/home/carla XDG_RUNTIME_DIR=/tmp/runtime-carla
+     sh -c 'mkdir -p -m 700 "$XDG_RUNTIME_DIR"; exec "$0" -RenderOffScreen -nosound "$@"'
+     "$CARLA_DIR/CarlaUE4.sh" "$@")
+if [ "$(id -u)" -eq 0 ]; then
+  exec runuser -u carla -- "${run[@]}"
+fi
+exec "${run[@]}"

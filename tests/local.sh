@@ -35,6 +35,61 @@ check "failing step exits non-zero" test "$rc" -ne 0
 check "failing step is named" grep -q "FAILED in step: boom" <<<"$out"
 check "failing step stops at the error" bash -c '! grep -q unreachable <<<"$1"' _ "$out"
 
+# --- carla download/extract, with curl and df stubbed
+check "carla step exists" test -f steps/carla.sh
+mkdir -p "$T/stub" "$T/pkg"; echo x > "$T/pkg/CarlaUE4.sh"; tar -czf "$T/fake.tar.gz" -C "$T/pkg" CarlaUE4.sh
+cat > "$T/stub/curl" <<'STUB'
+#!/usr/bin/env bash
+echo "$*" >> "$STUB_LOG"
+case " $* " in *" -sIL "*|*" -fsIL "*) echo "Content-Length: $(wc -c < "$STUB_TAR" | tr -d ' ')"; exit 0;; esac
+out=; while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
+cp "$STUB_TAR" "$out"
+STUB
+cat > "$T/stub/df" <<'STUB'
+#!/usr/bin/env bash
+echo "Filesystem 1024-blocks Used Available Capacity Mounted"
+echo "x 1 1 $((STUB_FREE_GB * 1024 * 1024)) 1% /"
+STUB
+chmod +x "$T/stub/"*
+fetch() { # fetch <free_gb> <maps 0|1>
+  ( set -euo pipefail; export PATH="$T/stub:$PATH" STUB_FREE_GB=$1 STUB_LOG="$T/curl.log" STUB_TAR="$T/fake.tar.gz"
+    WS="$T/ws" CARLA_DIR="$T/ws/carla" MAPS=$2
+    . "$ROOT/steps/lib.sh"; . "$ROOT/steps/carla.sh"; carla_files )
+}
+: > "$T/curl.log"
+out=$(fetch 10 0 2>&1); rc=$?
+check "low disk exits non-zero" test "$rc" -ne 0
+check "low disk states 40 GB" grep -q "40 GB" <<<"$out"
+check "low disk downloads nothing" test ! -s "$T/curl.log"
+out=$(fetch 45 1 2>&1)
+check "with maps states 55 GB" grep -q "55 GB" <<<"$out"
+mkdir -p "$T/ws/carla"; echo partial > "$T/ws/carla/CarlaUE4.sh"
+fetch 100 0 >/dev/null 2>&1
+check "no marker: extraction is redone" grep -qx x "$T/ws/carla/CarlaUE4.sh"
+check "marker written" test -f "$T/ws/carla/.installed"
+check "archive removed" test ! -e "$T/ws/downloads/CARLA_0.9.15.tar.gz"
+: > "$T/curl.log"; fetch 1 0 >/dev/null 2>&1; rc=$?
+check "marker present: succeeds on a full disk" test "$rc" -eq 0
+check "marker present: no download" test ! -s "$T/curl.log"
+fetch 100 1 >/dev/null 2>&1
+check "maps marker written" test -f "$T/ws/carla/.maps-installed"
+rm -rf "$T/ws"; mkdir -p "$T/ws/downloads"; cp "$T/fake.tar.gz" "$T/ws/downloads/CARLA_0.9.15.tar.gz.part"; : > "$T/curl.log"
+fetch 100 0 >/dev/null 2>&1
+check "complete .part is not requested again" bash -c '! grep -q -- "-C -" "$1"' _ "$T/curl.log"
+check "complete .part gets installed" test -f "$T/ws/carla/.installed"
+rm -rf "$T/ws"; mkdir -p "$T/ws/downloads"; head -c 20 "$T/fake.tar.gz" > "$T/ws/downloads/CARLA_0.9.15.tar.gz.part"; : > "$T/curl.log"
+fetch 100 0 >/dev/null 2>&1
+check "short .part is resumed" grep -q -- "-C -" "$T/curl.log"
+rm -rf "$T/ws"; mkdir -p "$T/ws/downloads"; echo garbage > "$T/ws/downloads/CARLA_0.9.15.tar.gz"
+fetch 100 0 >/dev/null 2>&1; rc=$?
+check "bad archive fails" test "$rc" -ne 0
+check "bad archive leaves no marker" test ! -e "$T/ws/carla/.installed"
+
+printf '#!/bin/sh\necho "LISTEN 0 1 0.0.0.0:2000 0.0.0.0:*"\n' > "$T/stub/ss"; chmod +x "$T/stub/ss"
+out=$(PATH="$T/stub:$PATH" bash bin/carla-server 2>&1); rc=$?
+check "carla-server: already running exits 0" test "$rc" -eq 0
+check "carla-server: says already running" grep -qi "already running" <<<"$out"
+
 check "no history, caches or backups tracked" bash -c '! git ls-files | grep -E "zsh_history|zcompdump|\.bak"'
 
 echo "failures: $FAILS"
