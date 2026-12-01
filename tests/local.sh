@@ -111,6 +111,20 @@ check "carla-view: already running exits 0" test "$rc" -eq 0
 check "carla-view: says already running" grep -qi "already running" <<<"$out"
 check "carla-view: starts no second copy" test ! -e "$T/started"
 
+# --- tmux setup survives a session left over from an interrupted run, with tmux stubbed
+cat > "$T/stub/tmux" <<'STUB'
+#!/usr/bin/env bash
+case $1 in
+  new-session) [ -e "$STUB_S" ] && { echo "duplicate session: vast-setup" >&2; exit 1; }; touch "$STUB_S" ;;
+  kill-session) [ -e "$STUB_S" ] || exit 1; rm "$STUB_S" ;;
+esac
+STUB
+chmod +x "$T/stub/tmux"; mkdir -p "$T/th/.tmux/plugins/tpm/.git" "$T/th/.tmux/plugins/tpm/bin"
+printf '#!/bin/sh\nexit 0\n' > "$T/th/.tmux/plugins/tpm/bin/install_plugins"; chmod +x "$T/th/.tmux/plugins/tpm/bin/install_plugins"
+touch "$T/leftover"
+tmux_setup() { ( set -euo pipefail; export HOME="$T/th" PATH="$T/stub:$PATH" STUB_S="$T/leftover"; . "$ROOT/steps/lib.sh"; . "$ROOT/steps/shell.sh"; install_tmux_config ); }
+check "leftover tmux session does not break setup" tmux_setup
+
 check "no history, caches or backups tracked" bash -c '! git ls-files | grep -E "zsh_history|zcompdump|\.bak"'
 
 echo "failures: $FAILS"

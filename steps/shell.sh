@@ -41,7 +41,11 @@ install_tmux_config() {
   mkdir -p "$HOME/.tmux/plugins"
   clone_once https://github.com/tmux-plugins/tpm.git "$tpm"
   # install_plugins needs a running server with the config loaded; installed plugins are skipped.
+  tmux kill-session -t vast-setup 2>/dev/null || true   # left over from an interrupted run
   tmux new-session -d -s vast-setup
+  # The config sets default-command to ${SHELL}, read from the server's environment.
+  # A server started before the shell change still says bash.
+  tmux set-environment -g SHELL "$(command -v zsh)"
   tmux source-file "$HOME/.tmux.conf"
   "$tpm/bin/install_plugins"
   tmux kill-session -t vast-setup

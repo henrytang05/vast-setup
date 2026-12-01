@@ -19,6 +19,10 @@ for c in "nvim --version" "tmux -V" "zsh --version" "sesh --version" "gum --vers
   check "${c%% *}" $c
 done
 
+check "tmux panes start zsh" bash -c '
+  tmux has-session 2>/dev/null || { tmux new-session -d -s vast-check; trap "tmux kill-session -t vast-check" EXIT; }
+  tmux show -gv default-command | grep -q "zsh$"'
+
 # CARLA: leave a server that is already running alone.
 started=0
 if [ -z "$(ss -Hltn 'sport = :2000')" ]; then
