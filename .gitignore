@@ -1,0 +1,6 @@
+.superpowers/
+.zsh_history
+.zcompdump*
+*.bak
+*.bak-*
+.DS_Store
