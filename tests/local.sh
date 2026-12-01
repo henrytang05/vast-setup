@@ -123,7 +123,9 @@ chmod +x "$T/stub/tmux"; mkdir -p "$T/th/.tmux/plugins/tpm/.git" "$T/th/.tmux/pl
 printf '#!/bin/sh\nexit 0\n' > "$T/th/.tmux/plugins/tpm/bin/install_plugins"; chmod +x "$T/th/.tmux/plugins/tpm/bin/install_plugins"
 touch "$T/leftover"
 tmux_setup() { ( set -euo pipefail; export HOME="$T/th" PATH="$T/stub:$PATH" STUB_S="$T/leftover"; . "$ROOT/steps/lib.sh"; . "$ROOT/steps/shell.sh"; install_tmux_config ); }
-check "leftover tmux session does not break setup" tmux_setup
+# Not run through `check`: an `if` context would switch off set -e inside.
+tmux_setup >/dev/null 2>&1; rc=$?
+check "leftover tmux session does not break setup" test "$rc" -eq 0
 
 check "no history, caches or backups tracked" bash -c '! git ls-files | grep -E "zsh_history|zcompdump|\.bak"'
 
