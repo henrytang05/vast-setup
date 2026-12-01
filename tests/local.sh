@@ -90,6 +90,14 @@ out=$(PATH="$T/stub:$PATH" bash bin/carla-server 2>&1); rc=$?
 check "carla-server: already running exits 0" test "$rc" -eq 0
 check "carla-server: says already running" grep -qi "already running" <<<"$out"
 
+# --- zsh config on Linux vs macOS (needs zsh)
+uvpy() { zsh -f -c 'unset UV_PYTHON; OSTYPE=$1; source config/zsh/exports.zsh; print -r -- "${UV_PYTHON:-unset}"' _ "$1"; }
+check "UV_PYTHON unset on linux" test "$(uvpy linux-gnu)" = unset
+check "UV_PYTHON kept on macOS" test "$(uvpy darwin25.0)" = 3.12
+plugs() { HOME="$T/zh" zsh -f -c 'plug() { print -r -- "$1"; }; compinit() { :; }; autoload() { :; }; OSTYPE=$1; source config/zsh/.zshrc' _ "$1" 2>/dev/null; }
+check "no clipboard plugin on linux" bash -c '! grep -q zsh-system-clipboard <<<"$1"' _ "$(plugs linux-gnu)"
+check "clipboard plugin on macOS" grep -q zsh-system-clipboard <<<"$(plugs darwin25.0)"
+
 check "no history, caches or backups tracked" bash -c '! git ls-files | grep -E "zsh_history|zcompdump|\.bak"'
 
 echo "failures: $FAILS"
