@@ -20,12 +20,19 @@ for c in "nvim --version" "tmux -V" "zsh --version" "sesh --version" "gum --vers
 done
 
 check "tmux panes start zsh" bash -c '
-  tmux has-session 2>/dev/null || { tmux new-session -d -s vast-check; trap "tmux kill-session -t vast-check" EXIT; }
-  tmux show -gv default-command | grep -q "zsh$"'
+  t=(tmux)
+  if ! tmux has-session 2>/dev/null; then
+    # No server: try a private one with the shell a new login gets (this one may predate chsh).
+    export SHELL=$(getent passwd "$(id -un)" | cut -d: -f7)
+    t=(tmux -L vast-check)
+    "${t[@]}" -f ~/.tmux.conf new-session -d -s vast-check
+    trap "tmux -L vast-check kill-server" EXIT
+  fi
+  "${t[@]}" show -gv default-command | grep -q "zsh$"'
 
 # CARLA: leave a server that is already running alone.
 started=0
-if [ -z "$(ss -Hltn 'sport = :2000')" ]; then
+if [ -z "$(ss -Hltn 'sport = :2000')" ] && ! pgrep -u carla -f CarlaUE4 >/dev/null 2>&1; then
   carla-server > /tmp/carla-check.log 2>&1 &
   started=1
 fi

@@ -127,6 +127,21 @@ tmux_setup() { ( set -euo pipefail; export HOME="$T/th" PATH="$T/stub:$PATH" STU
 tmux_setup >/dev/null 2>&1; rc=$?
 check "leftover tmux session does not break setup" test "$rc" -eq 0
 
+# --- a rerun after interrupted extraction counts the half-extracted files as reusable
+rm -rf "$T/ws"; mkdir -p "$T/ws/downloads" "$T/ws/carla"; cp "$T/fake.tar.gz" "$T/ws/downloads/CARLA_0.9.15.tar.gz"; echo partial > "$T/ws/carla/CarlaUE4.sh"
+printf '#!/bin/sh\necho "$((14 * 1024 * 1024)) $2"\n' > "$T/stub/du"; chmod +x "$T/stub/du"
+fetch 30 0 >/dev/null 2>&1; rc=$?
+check "interrupted extraction: rerun is not blocked by disk check" test "$rc" -eq 0
+rm "$T/stub/du"
+
+# --- carla-server while CARLA is still loading (process exists, port not open yet)
+printf '#!/bin/sh\nexit 0\n' > "$T/stub/ss"; printf '#!/bin/sh\necho 123\n' > "$T/stub/pgrep"; chmod +x "$T/stub/pgrep"
+mkdir -p "$T/loading"; printf '#!/bin/sh\ntouch "%s"\n' "$T/second-copy" > "$T/loading/CarlaUE4.sh"; chmod +x "$T/loading/CarlaUE4.sh"
+out=$(PATH="$T/stub:$PATH" CARLA_DIR="$T/loading" bash bin/carla-server 2>&1); rc=$?
+check "carla-server: still loading exits 0" test "$rc" -eq 0
+check "carla-server: still loading starts no second copy" test ! -e "$T/second-copy"
+rm "$T/stub/pgrep"
+
 check "no history, caches or backups tracked" bash -c '! git ls-files | grep -E "zsh_history|zcompdump|\.bak"'
 
 echo "failures: $FAILS"

@@ -15,6 +15,12 @@ if [ -n "$(ss -Hltn "sport = :$PORT")" ]; then
   exit 0
 fi
 
+# The port opens only after CARLA has loaded, so look for the process too.
+if pgrep -u carla -f CarlaUE4 >/dev/null 2>&1; then
+  echo "CARLA is already running (still loading)."
+  exit 0
+fi
+
 run=(env HOME=/home/carla XDG_RUNTIME_DIR=/tmp/runtime-carla
      sh -c 'mkdir -p -m 700 "$XDG_RUNTIME_DIR"; exec "$0" -RenderOffScreen -nosound "$@"'
      "$CARLA_DIR/CarlaUE4.sh" "$@")

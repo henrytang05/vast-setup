@@ -42,6 +42,10 @@ check_disk() {
   for f in "$WS"/downloads/*.tar.gz "$WS"/downloads/*.part; do
     used=$((used + $(file_size "$f") / 1073741824))
   done
+  # So do half-extracted files: the rerun writes over them.
+  if [ ! -f "$CARLA_DIR/.installed" ] && [ -d "$CARLA_DIR" ]; then
+    used=$((used + $(du -sk "$CARLA_DIR" | awk '{print $1}') / 1048576))
+  fi
   free=$(( $(free_gb "$WS") + used ))
   if [ "$free" -lt "$need" ]; then
     echo "Not enough disk space: need $need GB free in $WS, have $free GB." >&2
