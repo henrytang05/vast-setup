@@ -142,6 +142,15 @@ check "carla-server: still loading exits 0" test "$rc" -eq 0
 check "carla-server: still loading starts no second copy" test ! -e "$T/second-copy"
 rm "$T/stub/pgrep"
 
+# --- neovim config install
+nvim_cfg() { ( set -euo pipefail; export HOME="$T/nh"; . "$ROOT/steps/lib.sh"; . "$ROOT/steps/nvim.sh"; install_nvim_config ); }
+nvim_cfg >/dev/null 2>&1; rc=$?
+check "nvim config installs" test "$rc" -eq 0
+check "nvim config matches the repo" diff -r config/nvim "$T/nh/.config/nvim"
+check "nvim plugin files present" test -f "$T/nh/.config/nvim/lua/plugins/essentials/QOL.lua"
+nvim_cfg >/dev/null 2>&1
+check "nvim rerun makes no backups" bash -c '[ -z "$(find "$1" -name "*.bak")" ]' _ "$T/nh"
+
 check "no history, caches or backups tracked" bash -c '! git ls-files | grep -E "zsh_history|zcompdump|\.bak"'
 
 echo "failures: $FAILS"

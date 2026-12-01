@@ -53,5 +53,8 @@ Stop/start keeps everything. **Recycle or destroy wipes the disk**, including
 
 - Files in `config/` are copies from the Mac. Edit them here; `setup.sh` replaces
   the ones on the box and keeps the first original as `*.bak`.
+- Neovim uses your config, with plugin versions pinned by `config/nvim/lazy-lock.json`.
+  Language servers and parsers finish installing the first time you open files.
+  Sign in to Copilot on each new box with `:Copilot auth`.
 - The `nl` command needs Ollama, which is not installed.
 - Test: `bash tests/local.sh` (any machine), `bash tests/check.sh` (box).

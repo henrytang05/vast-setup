@@ -21,7 +21,7 @@ It is safe to run again: finished steps are skipped.
 3. **Python:** a Python 3.10 environment at `/workspace/venv` with PyTorch, torchvision, and the CARLA modules below. PyTorch uses CUDA 12.8 builds, which also cover RTX 50-series cards.
 4. **CARLA 0.9.15 server:** downloaded to `/workspace/carla`, with a resumable download. Extra maps only with `./setup.sh --maps`.
 5. **Non-root CARLA:** a `carla-server` command that starts it headless as a normal user, even when called as root.
-6. **Neovim:** the latest stable release, with no config.
+6. **Neovim:** the latest stable release with your config (added 2026-12-01, without `break.mp3`), the tools it needs (ripgrep, fd, lazygit, tree-sitter, Node, Rust, fortune, cowsay, sqlite) and plugins pinned by `lazy-lock.json`.
 7. **tmux:** your `.tmux.conf`, `tmux_fib.sh`, `sesh`, `gum` and the plugins.
 8. **zsh:** install zsh and Zap, copy your zsh config and `starship.toml`, and install the tools the config uses: eza, fzf 0.48 or newer, zoxide, starship, atuin, trash-cli, jq. Zap is cloned directly so its installer cannot overwrite `.zshrc`. zsh becomes the default shell. `~/.venv/base/.venv` links to `/workspace/venv`, so your config activates it unchanged. Two edits to the repo copy: the macOS `pb` clipboard plugin and `UV_PYTHON=3.12` apply only on macOS (the latter would point `uv pip` away from the 3.10 environment).
 9. **Visualization:** a small virtual desktop (TigerVNC with noVNC). A `carla-view` command starts it, listening only on the box itself. On the Mac, run `ssh -A -L 6080:localhost:6080 box` and open `http://localhost:6080/vnc.html`.
@@ -55,7 +55,6 @@ One virtual desktop, two ways to use it:
 Measured 2026-12-01: 12 ms round trip, about 7 Mbit/s download (one 20 MB test), NVENC passed a short 720p test.
 
 ## Not included
-- Neovim config.
 - Your zsh history. Only the config files are copied.
 - Ollama, so the `nl` command will not work on the box. Other macOS or desktop-only aliases will not work either.
 - Starting automatically at boot.

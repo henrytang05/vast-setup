@@ -30,6 +30,20 @@ check "tmux panes start zsh" bash -c '
   fi
   "${t[@]}" show -gv default-command | grep -q "zsh$"'
 
+# Neovim with the user's config
+for c in rg fd lazygit tree-sitter npm cargo fortune cowsay; do
+  check "nvim needs $c" bash -c 'PATH=$PATH:/usr/games; command -v "$1"' _ "$c"
+done
+check "tree-sitter runs" tree-sitter --version
+check "nvim starts with the config, no errors" bash -c '
+  out=$(timeout 120 nvim --headless "+lua vim.wait(3000)" "+lua io.stdout:write([[CONFIG_LOADED=]] .. tostring(package.loaded[ [[config.lazy]] ] ~= nil) .. [[\n]])" "+messages" +qa 2>&1)
+  echo "$out"
+  grep -q "CONFIG_LOADED=true" <<<"$out" && ! grep -qE "E[0-9]+:|Error|stack traceback" <<<"$out"'
+check "nvim plugins installed" bash -c '
+  out=$(timeout 120 nvim --headless "+lua local m, n = {}, 0 for _, p in ipairs(require([[lazy]]).plugins()) do n = n + 1 if not p._.installed then m[#m + 1] = p.name end end io.stdout:write([[PLUGINS=]] .. n .. [[ MISSING=]] .. #m .. [[ ]] .. table.concat(m, [[ ]]) .. [[\n]])" +qa 2>&1)
+  echo "$out" | tail -n 3
+  grep -qE "PLUGINS=[1-9][0-9]+ MISSING=0" <<<"$out"'
+
 # CARLA: leave a server that is already running alone.
 started=0
 if [ -z "$(ss -Hltn 'sport = :2000')" ] && ! pgrep -u carla -f CarlaUE4 >/dev/null 2>&1; then
