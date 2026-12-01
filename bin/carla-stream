@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Send the virtual desktop as H.264 video on stdout. View only.
+# On the Mac:  ssh box carla-stream | ffplay -fflags nobuffer -flags low_delay -framedrop -i -
+# Usage: carla-stream [bitrate, default 4M]
+set -euo pipefail
+RATE=${1:-4M}
+
+if [ -z "$(ss -Hltn "sport = :5901")" ]; then
+  echo "The desktop is not running. Run carla-view on the box first." >&2
+  exit 1
+fi
+
+exec ffmpeg -hide_banner -loglevel error -nostdin \
+  -f x11grab -framerate 30 -video_size 1280x720 -i :1 \
+  -c:v h264_nvenc -preset p1 -tune ull -zerolatency 1 -bf 0 -g 30 \
+  -b:v "$RATE" -maxrate "$RATE" -bufsize 1M -pix_fmt yuv420p \
+  -flush_packets 1 -f mpegts pipe:1

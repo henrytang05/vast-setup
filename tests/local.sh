@@ -98,6 +98,19 @@ plugs() { HOME="$T/zh" zsh -f -c 'plug() { print -r -- "$1"; }; compinit() { :; 
 check "no clipboard plugin on linux" bash -c '! grep -q zsh-system-clipboard <<<"$1"' _ "$(plugs linux-gnu)"
 check "clipboard plugin on macOS" grep -q zsh-system-clipboard <<<"$(plugs darwin25.0)"
 
+# --- viewing commands, with ss stubbed
+printf '#!/bin/sh\nexit 0\n' > "$T/stub/ss"
+out=$(PATH="$T/stub:$PATH" bash bin/carla-stream 2>"$T/err"); rc=$?
+check "carla-stream: no desktop exits non-zero" test "$rc" -ne 0
+check "carla-stream: keeps stdout clean" test -z "$out"
+check "carla-stream: explains on stderr" grep -q "carla-view" "$T/err"
+printf '#!/bin/sh\necho "LISTEN 0 1 127.0.0.1:1 0.0.0.0:*"\n' > "$T/stub/ss"
+printf '#!/bin/sh\necho started >> "%s"\n' "$T/started" > "$T/stub/setsid"; chmod +x "$T/stub/setsid"
+out=$(PATH="$T/stub:$PATH" bash bin/carla-view 2>&1); rc=$?
+check "carla-view: already running exits 0" test "$rc" -eq 0
+check "carla-view: says already running" grep -qi "already running" <<<"$out"
+check "carla-view: starts no second copy" test ! -e "$T/started"
+
 check "no history, caches or backups tracked" bash -c '! git ls-files | grep -E "zsh_history|zcompdump|\.bak"'
 
 echo "failures: $FAILS"

@@ -2,3 +2,5 @@ export ZDOTDIR="$HOME/.config/zsh"
 export LANG="${LANG:-C.UTF-8}"
 # vast.ai sets these for bash; keep model downloads in the workspace under zsh too.
 export HF_HOME="${HF_HOME:-/workspace/.hf_home}"
+# CARLA windows go to the carla-view desktop, unless ssh -X/-Y already set a display.
+export DISPLAY="${DISPLAY:-:1}"

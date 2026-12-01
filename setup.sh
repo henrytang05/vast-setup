@@ -20,7 +20,7 @@ if [ "$(uname -sm)" != "Linux x86_64" ] || [ "$(id -u)" -ne 0 ]; then
   exit 1
 fi
 
-STEPS=(system python carla tools shell)
+STEPS=(system python carla tools shell desktop)
 . "$ROOT/steps/lib.sh"
 for s in "${STEPS[@]}"; do . "$ROOT/steps/$s.sh"; done
 
