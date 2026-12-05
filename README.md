@@ -8,23 +8,34 @@ tmux, Neovim, Rust and the Python venv are set up in `/home/carla`, and you log
 in as carla. carla gets root's SSH keys and passwordless `sudo`. Root's own
 shell and config are not changed.
 
+## Two environments, two users
+
+| Script | User | What you get |
+|---|---|---|
+| `./setup.sh` | `carla` | CARLA 0.9.15 in `/workspace/carla`, Python 3.10 venv with PyTorch |
+| `./setup-course.sh '<link>'` | `course` | The Coursera course's CARLA 0.8.4 in `~/opt/CarlaSimulator`, Python 3.6 |
+
+Both users get the same zsh, tmux, Neovim, btop and atuin setup, root's SSH
+keys and passwordless `sudo`. The two do not depend on each other: run either,
+or both in any order. Each script is safe to run again; it only does what is
+missing.
+
 ## Set up a box
 
-Launch an instance with the **CARLA box** template on vast.ai (x86_64, 100 GB
-disk). Its `PROVISIONING_SCRIPT` variable runs `provision.sh` at boot, which
-clones this repo to `/workspace/vast-setup` and runs `./setup.sh`, about 10
-minutes. Template settings: copy of the NVIDIA CUDA template, plus
+Launch an instance from a plain vast.ai template (x86_64, NVIDIA GPU, 100 GB
+disk). Then, as root on the box:
 
-    PROVISIONING_SCRIPT=https://raw.githubusercontent.com/henrytang05/vast-setup/main/provision.sh
-    VAST_SETUP_ARGS=--maps        # optional
-    extra filters: cpu_arch=amd64 cuda_max_good>=12.4 compute_cap>600
+    git clone https://github.com/henrytang05/vast-setup /workspace/vast-setup
+    cd /workspace/vast-setup
+    ./setup.sh                      # carla: CARLA 0.9.15 (--maps adds 7.4 GB of maps)
+    ./setup-course.sh '<link>'      # course: the Coursera environment
 
-Then on the Mac:
+Keep the repo in `/workspace`, not `/root`: the steps run as carla or course,
+who cannot read `/root`. Both scripts end with a check and a time table.
 
-    ssh root@box   # carla does not exist until setup has run
-    tail -f /var/log/portal/provisioning.log     # watch setup; ends with the time table
-
-After setup, log in with `ssh box` (as carla).
+`./setup.sh` downloads CARLA (8.4 GB) and needs 40 GB free (55 GB with maps).
+On a box set up before the carla user existed, it rebuilds `/workspace/venv`
+for carla (the old one used root's Python).
 
 `box` is a host in `~/.ssh/config` that forwards your SSH agent (for GitHub) and
 port 6080 (the desktop), and adds your key to the agent by itself. Update its
@@ -44,16 +55,8 @@ port 6080 (the desktop), and adds your key to the agent by itself. Update its
         ServerAliveCountMax 4
         SetEnv TERM=xterm-256color
 
-Without the template, on the box:
-
-    git clone https://github.com/henrytang05/vast-setup /workspace/vast-setup
-    cd /workspace/vast-setup && ./setup.sh   # as root; --maps adds the extra maps (7.4 GB)
-
-Run `./setup.sh` again at any time (as root, or `sudo ./setup.sh` as carla);
-finished steps are skipped. Keep the repo where carla can read it, such as
-`/workspace`, not `/root`. The first run downloads CARLA (8.4 GB) and needs 40 GB
-free (55 GB with maps). On a box set up before the carla user existed, the run
-rebuilds `/workspace/venv` for carla (the old one used root's Python).
+For the course user, add a second host with `User course` (same `HostName`
+and `Port`), or `su - course` from root.
 
 Anyone who controls the rented host can use a forwarded key while you are
 connected. Use `ssh -o ForwardAgent=no box` when you do not need GitHub.
@@ -85,6 +88,36 @@ Other examples in the same folder: `python no_rendering_mode.py` (top-down map),
 
 The Python environment is `/workspace/venv`, owned by carla (zsh activates it).
 
+## Course environment
+
+For the Coursera course "CARLA Setup Guide (Ubuntu)". The guide's commands work
+as written for the `course` user: `python3`, `python` and `pip` are Python 3.6,
+and the simulator is in `~/opt/CarlaSimulator`.
+
+1. On the course page, right-click the `CarlaUE4Ubuntu.tar.gz` download and copy
+   the link. It expires after about a day.
+2. As root: `./setup-course.sh '<link>'` (single quotes: the link has `&` in it).
+   The box downloads the 2 GB archive itself (under a minute). The link is never
+   printed. Once installed, `./setup-course.sh` reruns without a link.
+3. Log in as course and follow the guide.
+
+Differences from the guide on this box:
+
+- **Windowed runs need `-vulkan`.** The desktop's OpenGL is software rendering,
+  and this CARLA build crashes on it. Start `carla-view` first, then:
+
+      DISPLAY=:1 ./CarlaUE4.sh -windowed -carla-no-networking -vulkan
+
+  A reminder is printed at each login. Server mode without a window needs nothing:
+
+      DISPLAY= SDL_VIDEODRIVER=offscreen ./CarlaUE4.sh -carla-server -benchmark -fps=20
+
+- **One CARLA at a time.** carla's 0.9.15 and the course's 0.8.4 both use port
+  2000 and the one GPU and desktop.
+- Python 3.6 comes from conda-forge (micromamba) in `~/opt/py36`; uv has nothing
+  older than 3.8. The client packages are the newest that support 3.6.
+- Run `atuin login` yourself for each user.
+
 ## Watch from the Mac
 
 - **Control:** open <http://localhost:6080/vnc.html> (`ssh box` forwards port 6080).
@@ -109,4 +142,5 @@ Stop/start keeps everything. **Recycle or destroy wipes the disk**, including
   Language servers and parsers finish installing the first time you open files.
   Sign in to Copilot on each new box with `:Copilot auth`.
 - The `nl` command needs Ollama, which is not installed.
-- Test: `bash tests/local.sh` (any machine), `bash tests/check.sh` (box).
+- Test: `bash tests/local.sh` (any machine); on the box `bash tests/check.sh` as carla,
+  `bash tests/check-course.sh` as course.

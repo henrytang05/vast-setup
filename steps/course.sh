@@ -90,6 +90,13 @@ course_requirements() {
   touch "$marker"
 }
 
+# As the course user. On the VNC desktop OpenGL is software (llvmpipe) and this UE 4.18
+# build crashes on its first frame; Vulkan uses the GPU. The build only picks Vulkan
+# from the command line (config overrides were tried), so remind at login.
+course_vulkan_hint() {
+  install_config "$ROOT/config/course/zlogin" "$HOME/.config/zsh/.zlogin"
+}
+
 step_course_python() {
   apt_ensure bzip2   # micromamba comes as .tar.bz2
   as_user course_python_env
@@ -98,4 +105,5 @@ step_course_python() {
 step_course_carla() {
   as_user course_files
   as_user course_requirements
+  as_user course_vulkan_hint
 }

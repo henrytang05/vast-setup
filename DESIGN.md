@@ -29,6 +29,23 @@ It is safe to run again: finished steps are skipped.
 
 If a step fails, the script stops and says which one.
 
+## Course environment (setup-course.sh)
+A second user, `course`, set up to match the Coursera "CARLA Setup Guide (Ubuntu)":
+CARLA 0.8.4 (the course's modified build) in `~/opt/CarlaSimulator`, Python 3.6 in
+`~/opt/py36` (conda-forge via micromamba; uv has no Python below 3.8), packages from
+the simulator's `requirements.txt` installed with `pip --user` as the guide does.
+The archive comes from the course's signed download link, given on each run until
+installed; it is never stored elsewhere or printed. The steps that set up a user
+(user, shell, nvim) take the user from `ENV_USER`, so both users get the same zsh,
+tmux and Neovim setup. One shared zsh config: `~/opt/py36/bin` goes first on PATH
+when it exists, the 0.9.15 venv is activated when it exists.
+
+On the VNC desktop, OpenGL is Mesa llvmpipe and UE 4.18 asserts in
+`IsRHIDeviceIntel()` on the first frame; `-vulkan` uses the GPU. Tried and failed
+to make Vulkan the default: `TargetedRHIs` in `Saved/Config/LinuxNoEditor/Engine.ini`
+(with `-`/`+` and with `ClearArray`) and `UE4CommandLine.txt`. So the course user
+gets a login reminder instead.
+
 ## CARLA Python modules
 | Module | Needed for |
 |---|---|

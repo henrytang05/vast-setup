@@ -1,0 +1,2 @@
+# Course user: shown at each login.
+print -r -- "Windowed CARLA on this box needs -vulkan, e.g.  DISPLAY=:1 ./CarlaUE4.sh -windowed -carla-no-networking -vulkan"

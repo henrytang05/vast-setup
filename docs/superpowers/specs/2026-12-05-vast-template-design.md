@@ -1,3 +1,5 @@
+Status: superseded by 2026-12-05-course-env-design.md (no setup at boot; plain template, clone and run).
+
 # vast.ai template that sets up the box by itself
 
 ## Why

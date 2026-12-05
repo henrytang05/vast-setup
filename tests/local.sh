@@ -9,7 +9,7 @@ check() { # check "name" cmd...
 }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 
-for f in setup.sh setup-course.sh provision.sh steps/*.sh bin/* tests/*.sh; do
+for f in setup.sh setup-course.sh steps/*.sh bin/* tests/*.sh; do
   [ -e "$f" ] && check "syntax $f" bash -n "$f"
 done
 
@@ -261,6 +261,12 @@ mkdir -p "$T/ck/opt/CarlaSimulator"; printf '#!/bin/sh\ntouch "%s"\n' "$T/smoke-
 out=$(HOME="$T/ck" PATH="$T/stub:$PATH" bash tests/check-course.sh smoke 2>&1)
 check "course smoke test: busy port is skipped" grep -q "skip: port 2000 busy" <<<"$out"
 check "course smoke test: busy port starts nothing" test ! -e "$T/smoke-started"
+
+# --- course login hint: windowed CARLA needs -vulkan on the VNC desktop
+hint() { ( set -euo pipefail; export HOME="$T/vh" ROOT="$ROOT"; . steps/lib.sh; . steps/course.sh; course_vulkan_hint ) >/dev/null 2>&1; }
+hint; hint
+check "vulkan hint installed in zsh login file" grep -q -- "-vulkan" "$T/vh/.config/zsh/.zlogin"
+check "vulkan hint rerun makes no backup" test ! -e "$T/vh/.config/zsh/.zlogin.bak"
 
 check "no history, caches or backups tracked" bash -c '! git ls-files | grep -E "zsh_history|zcompdump|\.bak"'
 
