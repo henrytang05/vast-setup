@@ -9,3 +9,5 @@ else
 fi
 # CARLA windows go to the carla-view desktop, unless ssh -X/-Y already set a display.
 export DISPLAY="${DISPLAY:-:1}"
+# `vglrun APP` draws APP's OpenGL on the GPU (the VNC desktop alone is CPU-only).
+export VGL_DISPLAY="${VGL_DISPLAY:-egl}"

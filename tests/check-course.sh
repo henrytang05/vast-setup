@@ -29,6 +29,12 @@ if [ "${1:-}" = smoke ]; then smoke_test; exit 0; fi
 check "python3 is 3.6" bash -c '[[ "$(zsh -lic "python3 --version" 2>&1 | tail -n 1)" == "Python 3.6."* ]]'
 check "python is 3.6" bash -c '[[ "$(zsh -lic "python --version" 2>&1 | tail -n 1)" == "Python 3.6."* ]]'
 check "pip is for 3.6" bash -c 'zsh -lic "pip --version" 2>&1 | tail -n 1 | grep -q "python 3.6"'
+# A tmux server started from a course login has Python 3.6 first on PATH; the
+# plugins (tmux-which-key needs 3.7+) must still load.
+check "tmux config loads with Python 3.6 first on PATH" bash -c '
+  t=(tmux -L vast-py36-check); trap "${t[*]} kill-server 2>/dev/null" EXIT
+  PATH=$HOME/opt/py36/bin:$PATH "${t[@]}" -f /dev/null new-session -d
+  "${t[@]}" source-file ~/.tmux.conf'
 check "client modules" "$PY" -c 'import numpy, scipy, matplotlib, pygame, PIL, google.protobuf, future'
 check "simulator installed" test -f "$SIM/.installed"
 

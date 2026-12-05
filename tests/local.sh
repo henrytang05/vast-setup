@@ -274,6 +274,24 @@ hint; hint
 check "vulkan hint installed in zsh login file" grep -q -- "-vulkan" "$T/vh/.config/zsh/.zlogin"
 check "vulkan hint rerun makes no backup" test ! -e "$T/vh/.config/zsh/.zlogin.bak"
 
+check "course hint: mentions vglrun" grep -q vglrun "$T/vh/.config/zsh/.zlogin"
+
+# --- VirtualGL: GPU OpenGL on the VNC desktop
+check "vglrun default: zsh sets VGL_DISPLAY=egl" test "$(env -u VGL_DISPLAY HOME=$T zsh -f -c 'source config/zshenv; print -r -- $VGL_DISPLAY')" = egl
+check "vglrun default: keeps a VGL_DISPLAY already set" test "$(VGL_DISPLAY=:0 HOME=$T zsh -f -c 'source config/zshenv; print -r -- $VGL_DISPLAY')" = :0
+mkdir -p "$T/vgl/stub"
+printf '#!/bin/sh\ncat "%s" 2>/dev/null\n' "$T/vgl/installed" > "$T/vgl/stub/dpkg-query"
+printf '#!/bin/sh\necho "curl $*" >> "%s"\nwhile [ $# -gt 0 ]; do [ "$1" = -o ] && echo deb > "$2"; shift; done\n' "$T/vgl/log" > "$T/vgl/stub/curl"
+printf '#!/bin/sh\necho "apt-get $*" >> "%s"\n' "$T/vgl/log" > "$T/vgl/stub/apt-get"
+chmod +x "$T/vgl/stub/"*
+vgl() { ( set -euo pipefail; export PATH="$T/vgl/stub:$PATH" TMPDIR="$T/vgl"; . steps/lib.sh; . steps/system.sh; . steps/desktop.sh; vgl_install ) >/dev/null 2>&1; }
+vgl
+check "virtualgl: installs the release .deb" grep -q "apt-get .*virtualgl_3.1.5_amd64.deb" "$T/vgl/log"
+check "virtualgl: removes the .deb after" bash -c '! ls "$1"/*.deb' _ "$T/vgl"
+echo 3.1.5-20260814 > "$T/vgl/installed"; : > "$T/vgl/log"
+vgl
+check "virtualgl: rerun downloads nothing" test ! -s "$T/vgl/log"
+
 # --- each user has their own Hugging Face cache
 check "hf cache: carla keeps /workspace/.hf_home" test "$( ENV_USER=carla WS=/workspace; . steps/lib.sh; hf_home_dir )" = /workspace/.hf_home
 check "hf cache: course gets its own" test "$( ENV_USER=course WS=/workspace; . steps/lib.sh; hf_home_dir )" = /workspace/.hf_home-course

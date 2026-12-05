@@ -46,5 +46,8 @@ check "desktop starts" carla-view
 check "desktop ports are local only" bash -c '
   addrs=$(ss -Hltn "( sport = :5901 or sport = :6080 )" | awk "{print \$4}")
   [ -n "$addrs" ] && ! echo "$addrs" | grep -vE "^(127\.0\.0\.1|\[::1\]):"'
+check "desktop OpenGL on the GPU with vglrun" bash -c '
+  out=$(zsh -c "vglrun glxinfo -B" 2>&1); echo "$out" | grep renderer
+  grep -q "renderer string: NVIDIA" <<<"$out"'
 [ -z "$view_was_up" ] && carla-view stop >/dev/null
 }

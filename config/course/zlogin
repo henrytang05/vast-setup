@@ -1,2 +1,2 @@
 # Course user: shown at each login.
-print -r -- "Windowed CARLA on this box needs -vulkan, e.g.  DISPLAY=:1 ./CarlaUE4.sh -windowed -carla-no-networking -vulkan"
+print -r -- "Windowed CARLA on this box: start it with vglrun (GPU OpenGL) or add -vulkan, e.g.  vglrun ./CarlaUE4.sh -windowed -carla-no-networking"

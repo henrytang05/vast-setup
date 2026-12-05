@@ -46,6 +46,12 @@ to make Vulkan the default: `TargetedRHIs` in `Saved/Config/LinuxNoEditor/Engine
 (with `-`/`+` and with `ClearArray`) and `UE4CommandLine.txt`. So the course user
 gets a login reminder instead.
 
+The desktop step also installs VirtualGL (release .deb, version pinned in
+`steps/desktop.sh`). `vglrun APP` sends APP's OpenGL to the GPU through EGL
+(`VGL_DISPLAY=egl` in zshenv: no GPU X server needed), so the course build runs
+windowed with OpenGL as the guide expects. Sunshine/Moonlight was considered as a
+noVNC replacement and dropped: vast forwards no UDP ports and has no `/dev/uinput`.
+
 ## CARLA Python modules
 | Module | Needed for |
 |---|---|

@@ -131,10 +131,11 @@ and the simulator is in `~/opt/CarlaSimulator`.
 
 Differences from the guide on this box:
 
-- **Windowed runs need `-vulkan`.** The desktop's OpenGL is software rendering,
-  and this CARLA build crashes on it. Start `carla-view` first, then:
+- **Start windowed runs with `vglrun` (or add `-vulkan`).** The desktop's own OpenGL
+  is software rendering, and this CARLA build crashes on it. `vglrun` (VirtualGL)
+  renders the window's OpenGL on the GPU. Start `carla-view` first, then:
 
-      DISPLAY=:1 ./CarlaUE4.sh -windowed -carla-no-networking -vulkan
+      vglrun ./CarlaUE4.sh -windowed -carla-no-networking
 
   A reminder is printed at each login. Server mode without a window needs nothing:
 
