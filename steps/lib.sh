@@ -67,10 +67,26 @@ have() { command -v "$1" >/dev/null 2>&1; }
 ENV_USER=${ENV_USER:-carla}
 ENV_HOME=${ENV_HOME:-/home/$ENV_USER}
 
+# Each user's Hugging Face cache. carla keeps the original folder; others get their own,
+# so one setup never takes the other user's cache. config/zshenv matches this.
+hf_home_dir() {
+  if [ "$ENV_USER" = carla ]; then echo "$WS/.hf_home"; else echo "$WS/.hf_home-$ENV_USER"; fi
+}
+
 # Give DIR and everything in it to ENV_USER. Only touches files the user does not own yet,
 # so a rerun over a big folder is quick.
 own_by() { # DIR
   find "$1" ! -user "$ENV_USER" -exec chown -h "$ENV_USER:" {} +
+}
+
+# The steps run as ENV_USER and source the repo again, so that user must be able to
+# read it. A clone in /root is not readable by others; check with "nobody" up front.
+check_repo_readable() {
+  if ! runuser -u nobody -- test -r "$ROOT/steps/lib.sh" 2>/dev/null; then
+    echo "$ROOT can only be read by root, but setup runs steps as $ENV_USER." >&2
+    echo "Clone the repo into /workspace instead: git clone https://github.com/henrytang05/vast-setup /workspace/vast-setup" >&2
+    return 1
+  fi
 }
 
 # Run a step function (or a command) as ENV_USER, with that user's HOME.

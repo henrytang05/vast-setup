@@ -244,9 +244,15 @@ rm -rf "$T/course"; mkdir -p "$T/course/opt"; cp "$T/course.tar.gz" "$T/course/o
 course_fetch 100 "$CURL_URL" >/dev/null 2>&1
 check "course: complete .part not requested again" bash -c '! grep -q -- "-C -" "$1"' _ "$T/curl.log"
 check "course: complete .part installed" test -f "$T/course/opt/CarlaSimulator/.installed"
-rm -rf "$T/course"; mkdir -p "$T/course/opt/CarlaSimulator"; echo half > "$T/course/opt/CarlaSimulator/CarlaUE4.sh"
+rm -rf "$T/course"; mkdir -p "$T/course/opt/CarlaSimulator"; echo half > "$T/course/opt/CarlaSimulator/CarlaUE4.sh"; touch "$T/course/opt/.course-extracting"
 course_fetch 100 "$CURL_URL" >/dev/null 2>&1
 check "course: half extraction is redone" grep -qx x "$T/course/opt/CarlaSimulator/CarlaUE4.sh"
+check "course: extraction marker cleared" test ! -e "$T/course/opt/.course-extracting"
+rm -rf "$T/course"; mkdir -p "$T/course/opt/CarlaSimulator/PythonClient"; echo mine > "$T/course/opt/CarlaSimulator/PythonClient/assignment.py"
+out=$(course_fetch 100 "$CURL_URL" 2>&1); rc=$?
+check "course: hand-made simulator folder: stops" test "$rc" -ne 0
+check "course: hand-made simulator folder: kept" grep -qx mine "$T/course/opt/CarlaSimulator/PythonClient/assignment.py"
+check "course: hand-made simulator folder: says so" grep -q "CarlaSimulator" <<<"$out"
 check "url_host gives only the host" test "$( . steps/lib.sh; . steps/course.sh; url_host 'https://a.b.c/x?y=z' )" = a.b.c
 
 # --- setup-course.sh and its check
@@ -267,6 +273,33 @@ hint() { ( set -euo pipefail; export HOME="$T/vh" ROOT="$ROOT"; . steps/lib.sh; 
 hint; hint
 check "vulkan hint installed in zsh login file" grep -q -- "-vulkan" "$T/vh/.config/zsh/.zlogin"
 check "vulkan hint rerun makes no backup" test ! -e "$T/vh/.config/zsh/.zlogin.bak"
+
+# --- each user has their own Hugging Face cache
+check "hf cache: carla keeps /workspace/.hf_home" test "$( ENV_USER=carla WS=/workspace; . steps/lib.sh; hf_home_dir )" = /workspace/.hf_home
+check "hf cache: course gets its own" test "$( ENV_USER=course WS=/workspace; . steps/lib.sh; hf_home_dir )" = /workspace/.hf_home-course
+check "hf cache: zsh for carla" test "$(env -u HF_HOME USER=carla HOME=$T zsh -f -c 'source config/zshenv; print -r -- $HF_HOME')" = /workspace/.hf_home
+check "hf cache: zsh for course, even with vast's HF_HOME set" test "$(HF_HOME=/workspace/.hf_home USER=course HOME=$T zsh -f -c 'source config/zshenv; print -r -- $HF_HOME')" = /workspace/.hf_home-course
+check "user step uses hf_home_dir" bash -c '! grep -q "\$WS/.hf_home\"" steps/user.sh && grep -q hf_home_dir steps/user.sh'
+
+# --- the repo must be readable by the target user (not in /root)
+printf '#!/bin/sh\nexit 1\n' > "$T/stub/runuser"; chmod +x "$T/stub/runuser"
+out=$( ( set -euo pipefail; export PATH="$T/stub:$PATH"; ROOT=/root/vast-setup; . steps/lib.sh; check_repo_readable ) 2>&1 ); rc=$?
+check "unreadable repo: stops" test "$rc" -ne 0
+check "unreadable repo: says to use /workspace" grep -q "/workspace" <<<"$out"
+printf '#!/bin/sh\nexit 0\n' > "$T/stub/runuser"
+( set -euo pipefail; export PATH="$T/stub:$PATH"; ROOT=$PWD; . steps/lib.sh; check_repo_readable ) >/dev/null 2>&1; rc=$?
+check "readable repo: passes" test "$rc" -eq 0
+check "both scripts check the repo first" bash -c 'grep -q check_repo_readable setup.sh && grep -q check_repo_readable setup-course.sh'
+
+# --- carla server check: another CARLA (e.g. the course's 0.8.4) on port 2000 is skipped, not failed
+printf '#!/bin/sh\necho "LISTEN 0 1 0.0.0.0:2000 0.0.0.0:*"\n' > "$T/stub/ss"
+printf '#!/bin/sh\ncase "$*" in *workspace/carla*) exit 1;; *) echo "123 /home/course/opt/CarlaSimulator/CarlaUE4/Binaries/Linux/CarlaUE4"; exit 0;; esac\n' > "$T/stub/pgrep"; chmod +x "$T/stub/pgrep"
+printf '#!/bin/sh\ntouch "%s"\n' "$T/cs-started" > "$T/stub/carla-server"; chmod +x "$T/stub/carla-server"
+out=$(PATH="$T/stub:$PATH" VENV="$T/novenv" bash tests/check.sh server 2>&1); rc=$?
+check "carla check: other CARLA on port 2000 is skipped" grep -q "skip: port 2000 busy" <<<"$out"
+check "carla check: other CARLA: no FAIL" bash -c '! grep -q "^FAIL" <<<"$1"' _ "$out"
+check "carla check: other CARLA: starts nothing" test ! -e "$T/cs-started"
+rm -f "$T/stub/pgrep" "$T/stub/carla-server"
 
 check "no history, caches or backups tracked" bash -c '! git ls-files | grep -E "zsh_history|zcompdump|\.bak"'
 

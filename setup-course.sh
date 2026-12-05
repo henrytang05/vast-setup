@@ -24,6 +24,7 @@ STEPS=(system user tools nvim shell desktop course_python course_carla course_ch
 . "$ROOT/steps/lib.sh"
 for f in "$ROOT"/steps/*.sh; do . "$f"; done
 
+check_repo_readable
 mkdir -p "$WS"
 run_steps "${STEPS[@]}"
 log "done. Log in with: su - course"

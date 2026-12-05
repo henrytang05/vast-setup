@@ -34,6 +34,6 @@ step_user() {
     install -m 644 -o "$ENV_USER" -g "$ENV_USER" /root/.gitconfig "$ENV_HOME/.gitconfig"
   fi
   # The zsh config keeps Hugging Face downloads here.
-  mkdir -p "$WS/.hf_home"
-  own_by "$WS/.hf_home"
+  mkdir -p "$(hf_home_dir)"
+  own_by "$(hf_home_dir)"
 }

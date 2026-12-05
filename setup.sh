@@ -26,6 +26,7 @@ STEPS=(system user python carla tools nvim shell desktop check)
 . "$ROOT/steps/lib.sh"
 for s in "${STEPS[@]}"; do . "$ROOT/steps/$s.sh"; done
 
+check_repo_readable
 mkdir -p "$WS"
 run_steps "${STEPS[@]}"
 log "done"

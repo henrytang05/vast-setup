@@ -1,6 +1,11 @@
 export ZDOTDIR="$HOME/.config/zsh"
 export LANG="${LANG:-C.UTF-8}"
 # vast.ai sets these for bash; keep model downloads in the workspace under zsh too.
-export HF_HOME="${HF_HOME:-/workspace/.hf_home}"
+# Each user has their own cache (see hf_home_dir in steps/lib.sh); vast's value is carla's.
+if [[ $USER == carla ]]; then
+  export HF_HOME="${HF_HOME:-/workspace/.hf_home}"
+else
+  export HF_HOME="/workspace/.hf_home-$USER"
+fi
 # CARLA windows go to the carla-view desktop, unless ssh -X/-Y already set a display.
 export DISPLAY="${DISPLAY:-:1}"

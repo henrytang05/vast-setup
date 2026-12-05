@@ -71,14 +71,20 @@ course_files() {
     rm -f "$archive"
     return 1
   fi
-  rm -rf "$dir"   # files from an interrupted extraction
+  if [ -e "$dir" ] && [ ! -e "$opt/.course-extracting" ]; then
+    echo "$dir exists but was not installed by this setup (your own copy?). Leaving it alone." >&2
+    echo "Move it away (e.g. mv ~/opt/CarlaSimulator ~/opt/CarlaSimulator.mine) and run again." >&2
+    return 1
+  fi
+  touch "$opt/.course-extracting"
+  rm -rf "$dir"   # files from an interrupted extraction (the marker says it was ours)
   log "extracting the course simulator"
   if ! tar -xzf "$archive" -C "$opt"; then
     echo "Extracting failed. If the disk is not full, run again." >&2
     return 1
   fi
   touch "$dir/.installed"
-  rm -f "$archive"
+  rm -f "$archive" "$opt/.course-extracting"
 }
 
 # As the course user: the client's Python packages, the way the guide installs them.
