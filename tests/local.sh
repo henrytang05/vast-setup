@@ -35,6 +35,17 @@ check "failing step exits non-zero" test "$rc" -ne 0
 check "failing step is named" grep -q "FAILED in step: boom" <<<"$out"
 check "failing step stops at the error" bash -c '! grep -q unreachable <<<"$1"' _ "$out"
 
+check "fmt_secs under a minute" test "$(lib fmt_secs 4)" = 4s
+check "fmt_secs over a minute" test "$(lib fmt_secs 75)" = 1m15s
+step_a() { :; }; step_b() { :; }
+out=$( ( set -euo pipefail; . steps/lib.sh; run_steps a b ) 2>&1 )
+check "header shows step number" grep -q "\[2/2\] b" <<<"$out"
+check "summary lists each step" bash -c 'grep -qE "^  a +0s" <<<"$1" && grep -qE "^  b +0s" <<<"$1"' _ "$out"
+check "summary has a total" grep -qE "^  total +0s" <<<"$out"
+check "no color codes when not a terminal" bash -c '! grep -q $'"'"'\e'"'"' <<<"$1"' _ "$out"
+out=$( ( set -euo pipefail; . steps/lib.sh; run_steps a boom ) 2>&1 )
+check "failed run still prints the table" grep -qE "^  boom .*FAILED" <<<"$out"
+
 # --- carla download/extract, with curl and df stubbed
 check "carla step exists" test -f steps/carla.sh
 mkdir -p "$T/stub" "$T/pkg"; echo x > "$T/pkg/CarlaUE4.sh"; tar -czf "$T/fake.tar.gz" -C "$T/pkg" CarlaUE4.sh

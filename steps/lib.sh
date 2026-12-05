@@ -1,6 +1,48 @@
 # Shared helpers, sourced by setup.sh and the tests.
 
-log() { printf '==> %s\n' "$*"; }
+# Colors only on a terminal, and never when NO_COLOR is set.
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+  C_RESET=$'\e[0m' C_BOLD=$'\e[1m' C_DIM=$'\e[2m' C_RED=$'\e[31m' C_GREEN=$'\e[32m'
+  STEP_COLORS=($'\e[34m' $'\e[33m' $'\e[35m' $'\e[36m' $'\e[32m' $'\e[94m' $'\e[93m' $'\e[95m')
+else
+  C_RESET= C_BOLD= C_DIM= C_RED= C_GREEN=
+  STEP_COLORS=('')
+fi
+STEP_COLOR=
+
+# The arrow takes the color of the step that is running, so each line shows its phase.
+log() { printf '%s==>%s %s\n' "$STEP_COLOR" "$C_RESET" "$*"; }
+
+# 75 -> 1m15s, 4 -> 4s
+fmt_secs() {
+  local s=$1
+  if [ "$s" -ge 60 ]; then printf '%dm%02ds' $((s / 60)) $((s % 60)); else printf '%ds' "$s"; fi
+}
+
+# A full-width colored banner for the start of a step: "[3/8] carla".
+step_header() {
+  local n=$1 total=$2 name=$3 line
+  line=$(printf '%*s' 50 '' | tr ' ' '-')
+  printf '\n%s%s%s\n%s%s[%d/%d] %s%s\n%s%s%s\n' \
+    "$STEP_COLOR" "$line" "$C_RESET" "$STEP_COLOR" "$C_BOLD" "$n" "$total" "$name" "$C_RESET" \
+    "$STEP_COLOR" "$line" "$C_RESET"
+}
+
+# Time table of the steps that ran. Uses STEP_NAMES/STEP_SECS/STEP_START; a failed step is marked.
+print_summary() {
+  local failed=${1:-} i total=0 n=${#STEP_NAMES[@]} color status
+  [ "$n" -gt 0 ] || return 0
+  printf '\n%sSetup time%s\n' "$C_BOLD" "$C_RESET"
+  printf '%s  %-10s %8s%s\n' "$C_DIM" step time "$C_RESET"
+  for ((i = 0; i < n; i++)); do
+    color=${STEP_COLORS[i % ${#STEP_COLORS[@]}]}
+    status=
+    if [ -n "$failed" ] && [ "$i" -eq $((n - 1)) ]; then status=" ${C_RED}FAILED${C_RESET}"; fi
+    printf '  %s%-10s%s %8s%s\n' "$color" "${STEP_NAMES[i]}" "$C_RESET" "$(fmt_secs "${STEP_SECS[i]}")" "$status"
+    total=$((total + STEP_SECS[i]))
+  done
+  printf '  %s%-10s %8s%s\n' "$C_BOLD" total "$(fmt_secs "$total")" "$C_RESET"
+}
 have() { command -v "$1" >/dev/null 2>&1; }
 
 # Copy SRC to DEST. Identical: do nothing. Different: keep the first original as DEST.bak.
@@ -18,17 +60,27 @@ install_config() {
 _report_failure() {
   local rc=$?
   if [ "$rc" -ne 0 ] && [ -n "${CURRENT_STEP:-}" ]; then
-    echo "FAILED in step: $CURRENT_STEP" >&2
+    STEP_COLOR=
+    STEP_SECS[${#STEP_SECS[@]}]=$((SECONDS - STEP_START))
+    print_summary failed >&2
+    echo "${C_RED}FAILED in step: $CURRENT_STEP${C_RESET}" >&2
   fi
 }
 
 run_steps() {
-  local s
+  local s i=0
+  STEP_NAMES=() STEP_SECS=()
   trap _report_failure EXIT
   for s in "$@"; do
     CURRENT_STEP=$s
-    log "step: $s"
+    STEP_COLOR=${STEP_COLORS[i % ${#STEP_COLORS[@]}]}
+    STEP_NAMES+=("$s")
+    STEP_START=$SECONDS
+    step_header $((i + 1)) $# "$s"
     "step_$s"
+    STEP_SECS+=($((SECONDS - STEP_START)))
+    i=$((i + 1))
   done
-  CURRENT_STEP=
+  CURRENT_STEP= STEP_COLOR=
+  print_summary
 }
