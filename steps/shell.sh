@@ -59,4 +59,4 @@ shell_config() { # as carla
 }
 
 # carla's login shell is set to zsh in the user step.
-step_shell() { as_carla shell_config; }
+step_shell() { as_user shell_config; }

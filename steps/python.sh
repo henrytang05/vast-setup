@@ -19,10 +19,10 @@ step_python() {
     curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh
   fi
   # A venv from an older, root-only setup uses root's Python, which carla cannot read.
-  if [ -e "$VENV" ] && [ "$(stat -c %U "$VENV")" != "$CARLA_USER" ]; then
-    log "recreating $VENV for $CARLA_USER"
+  if [ -e "$VENV" ] && [ "$(stat -c %U "$VENV")" != "$ENV_USER" ]; then
+    log "recreating $VENV for $ENV_USER"
     rm -rf "$VENV"
   fi
-  install -d -o "$CARLA_USER" -g "$CARLA_USER" "$VENV"
-  as_carla python_env
+  install -d -o "$ENV_USER" -g "$ENV_USER" "$VENV"
+  as_user python_env
 }

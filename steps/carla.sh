@@ -71,6 +71,6 @@ carla_agents_path() {
 
 step_carla() {
   carla_files
-  own_by_carla "$CARLA_DIR"
-  as_carla carla_agents_path
+  own_by "$CARLA_DIR"
+  as_user carla_agents_path
 }

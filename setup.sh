@@ -8,6 +8,7 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 WS=/workspace
 VENV=$WS/venv
 CARLA_DIR=$WS/carla
+ENV_USER=carla
 MAPS=0
 for arg in "$@"; do
   case $arg in

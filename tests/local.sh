@@ -162,15 +162,17 @@ check "nvim plugin files present" test -f "$T/nh/.config/nvim/lua/plugins/essent
 nvim_cfg >/dev/null 2>&1
 check "nvim rerun makes no backups" bash -c '[ -z "$(find "$1" -name "*.bak")" ]' _ "$T/nh"
 
-# --- as_carla runs step functions in carla's home, with runuser stubbed
+# --- as_user runs step functions as ENV_USER in ENV_HOME, with runuser stubbed
 printf '#!/usr/bin/env bash\necho "$2" > "%s"\nshift 3\nexec "$@"\n' "$T/runuser-user" > "$T/stub/runuser"; chmod +x "$T/stub/runuser"
 mkdir -p "$T/ch"
-carla_run() { ( set -euo pipefail; export PATH="$T/stub:$PATH" CARLA_HOME="$T/ch" HOME="$T/roothome"; . "$ROOT/steps/lib.sh"; ROOT="$ROOT"; as_carla "$@" ); }
-check "as_carla switches to the carla user" bash -c '[ "$(cat "$1")" = carla ]' _ "$(carla_run true; echo "$T/runuser-user")"
-check "as_carla uses carla's HOME" test "$(carla_run printenv HOME)" = "$T/ch"
-check "as_carla can call step functions" test "$(carla_run fmt_secs 75)" = 1m15s
-out=$(carla_run false 2>&1); rc=$?
-check "as_carla passes failure through" test "$rc" -ne 0
+user_run() { ( set -euo pipefail; export PATH="$T/stub:$PATH" ENV_USER=someone ENV_HOME="$T/ch" HOME="$T/roothome"; . "$ROOT/steps/lib.sh"; ROOT="$ROOT"; as_user "$@" ); }
+check "as_user switches to ENV_USER" bash -c '[ "$(cat "$1")" = someone ]' _ "$(user_run true; echo "$T/runuser-user")"
+check "as_user uses ENV_HOME" test "$(user_run printenv HOME)" = "$T/ch"
+check "as_user passes ENV_USER on" test "$(user_run printenv ENV_USER)" = someone
+check "as_user can call step functions" test "$(user_run fmt_secs 75)" = 1m15s
+out=$(user_run false 2>&1); rc=$?
+check "as_user passes failure through" test "$rc" -ne 0
+check "no carla-specific helper left" bash -c '! grep -rnE "as_carla|own_by_carla|CARLA_USER|CARLA_HOME" steps setup.sh'
 check "setup runs the user step before python" grep -q "STEPS=(system user python" setup.sh
 
 check "no history, caches or backups tracked" bash -c '! git ls-files | grep -E "zsh_history|zcompdump|\.bak"'
