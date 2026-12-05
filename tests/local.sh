@@ -9,7 +9,7 @@ check() { # check "name" cmd...
 }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 
-for f in setup.sh provision.sh steps/*.sh bin/* tests/*.sh; do
+for f in setup.sh setup-course.sh provision.sh steps/*.sh bin/* tests/*.sh; do
   [ -e "$f" ] && check "syntax $f" bash -n "$f"
 done
 
@@ -192,7 +192,7 @@ mkdir -p "$T/rb"; for b in cargo rustc rustup; do ln -sfn "/nonexistent/.cargo/b
 check "stale rust links removed" bash -c '! ls "$1"/cargo "$1"/rustc "$1"/rustup 2>/dev/null' _ "$T/rb"
 check "other files kept" test -f "$T/rb/other"
 check "tools installs btop" grep -q btop steps/tools.sh
-check "check covers btop" grep -q '"btop --version"' tests/check.sh
+check "check covers btop" grep -q '"btop --version"' tests/check-common.sh
 
 # --- zsh config without VENV makes no venv link (course user)
 mkdir -p "$T/zc/.local/share/zap/.git"
@@ -248,6 +248,19 @@ rm -rf "$T/course"; mkdir -p "$T/course/opt/CarlaSimulator"; echo half > "$T/cou
 course_fetch 100 "$CURL_URL" >/dev/null 2>&1
 check "course: half extraction is redone" grep -qx x "$T/course/opt/CarlaSimulator/CarlaUE4.sh"
 check "url_host gives only the host" test "$( . steps/lib.sh; . steps/course.sh; url_host 'https://a.b.c/x?y=z' )" = a.b.c
+
+# --- setup-course.sh and its check
+check "setup-course.sh exists" test -x setup-course.sh
+check "setup-course step order" grep -q "STEPS=(system user tools nvim shell desktop course_python course_carla course_check)" setup-course.sh
+check "setup-course targets the course user" grep -q "ENV_USER=course" setup-course.sh
+bash setup-course.sh a b >/dev/null 2>&1; rc=$?
+check "setup-course: two arguments is a usage error" test "$rc" -eq 2
+check "check scripts share the common checks" bash -c 'grep -q check-common.sh tests/check.sh && grep -q check-common.sh tests/check-course.sh'
+printf '#!/bin/sh\necho "LISTEN 0 1 0.0.0.0:2000 0.0.0.0:*"\n' > "$T/stub/ss"; chmod +x "$T/stub/ss"
+mkdir -p "$T/ck/opt/CarlaSimulator"; printf '#!/bin/sh\ntouch "%s"\n' "$T/smoke-started" > "$T/ck/opt/CarlaSimulator/CarlaUE4.sh"; chmod +x "$T/ck/opt/CarlaSimulator/CarlaUE4.sh"
+out=$(HOME="$T/ck" PATH="$T/stub:$PATH" bash tests/check-course.sh smoke 2>&1)
+check "course smoke test: busy port is skipped" grep -q "skip: port 2000 busy" <<<"$out"
+check "course smoke test: busy port starts nothing" test ! -e "$T/smoke-started"
 
 check "no history, caches or backups tracked" bash -c '! git ls-files | grep -E "zsh_history|zcompdump|\.bak"'
 
