@@ -3,21 +3,6 @@ CARLA_BASE=https://carla-releases.s3.us-east-005.backblazeb2.com/Linux
 CARLA_GB=40   # archive plus extracted files, with headroom
 MAPS_GB=15
 
-free_gb() { df -Pk "$1" | awk 'NR==2 {print int($4 / 1024 / 1024)}'; }
-file_size() { if [ -f "$1" ]; then wc -c < "$1" | tr -d ' '; else echo 0; fi; }
-remote_size() { curl -fsIL "$1" | tr -d '\r' | awk 'tolower($1)=="content-length:" {n=$2} END {print n}'; }
-
-# Download resumably into DEST. A file at DEST is always complete.
-download() {
-  local url=$1 dest=$2 part=$2.part
-  [ -f "$dest" ] && return 0
-  # curl -C - fails on a file that is already complete, so check the size first.
-  if [ ! -f "$part" ] || [ "$(file_size "$part")" != "$(remote_size "$url")" ]; then
-    curl -fL --retry 5 --retry-delay 5 -C - -o "$part" "$url"
-  fi
-  mv "$part" "$dest"
-}
-
 fetch_and_extract() { # ARCHIVE_NAME MARKER
   local name=$1 marker=$2 archive=$WS/downloads/$1
   [ -f "$marker" ] && return 0

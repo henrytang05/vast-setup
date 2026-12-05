@@ -43,6 +43,23 @@ print_summary() {
   done
   printf '  %s%-10s %8s%s\n' "$C_BOLD" total "$(fmt_secs "$total")" "$C_RESET"
 }
+# Disk space and resumable downloads (CARLA 0.9.15 and the course simulator).
+free_gb() { df -Pk "$1" | awk 'NR==2 {print int($4 / 1024 / 1024)}'; }
+file_size() { if [ -f "$1" ]; then wc -c < "$1" | tr -d ' '; else echo 0; fi; }
+remote_size() { curl -fsIL "$1" | tr -d '\r' | awk 'tolower($1)=="content-length:" {n=$2} END {print n}'; }
+
+# Download resumably into DEST. A file at DEST is always complete.
+download() {
+  local url=$1 dest=$2 part=$2.part
+  [ -f "$dest" ] && return 0
+  # curl -C - fails on a file that is already complete, so check the size first.
+  if [ ! -f "$part" ] || [ "$(file_size "$part")" != "$(remote_size "$url")" ]; then
+    # Explicit return: callers use `download ... || ...`, where set -e is off.
+    curl -fL --retry 5 --retry-delay 5 -C - -o "$part" "$url" || return
+  fi
+  mv "$part" "$dest"
+}
+
 have() { command -v "$1" >/dev/null 2>&1; }
 
 # The environment (shell, editor, Python, CARLA) belongs to this user, not root.

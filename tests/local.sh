@@ -52,6 +52,7 @@ mkdir -p "$T/stub" "$T/pkg"; echo x > "$T/pkg/CarlaUE4.sh"; tar -czf "$T/fake.ta
 cat > "$T/stub/curl" <<'STUB'
 #!/usr/bin/env bash
 echo "$*" >> "$STUB_LOG"
+if [ -n "${STUB_HTTP:-}" ]; then echo "curl: (22) The requested URL returned error: $STUB_HTTP" >&2; exit 22; fi
 case " $* " in *" -sIL "*|*" -fsIL "*) echo "Content-Length: $(wc -c < "$STUB_TAR" | tr -d ' ')"; exit 0;; esac
 out=; while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
 cp "$STUB_TAR" "$out"
@@ -198,6 +199,55 @@ mkdir -p "$T/zc/.local/share/zap/.git"
 ( set -euo pipefail; export HOME="$T/zc" VENV=; . steps/lib.sh; . steps/shell.sh; install_zsh_config ) >/dev/null 2>&1; rc=$?
 check "zsh config without VENV installs" test "$rc" -eq 0
 check "zsh config without VENV: no venv link" bash -c '[ ! -e "$1" ] && [ ! -L "$1" ]' _ "$T/zc/.venv/base/.venv"
+
+# --- course simulator download, with curl and df stubbed
+mkdir -p "$T/cpkg/CarlaSimulator"; echo x > "$T/cpkg/CarlaSimulator/CarlaUE4.sh"; echo numpy > "$T/cpkg/CarlaSimulator/requirements.txt"
+tar -czf "$T/course.tar.gz" -C "$T/cpkg" CarlaSimulator
+python3 -c 'import tarfile,io,sys
+t=tarfile.open(sys.argv[1],"w:gz")
+for n in ("CarlaSimulator/ok","../evil"):
+    i=tarfile.TarInfo(n); i.size=1; t.addfile(i,io.BytesIO(b"x"))
+t.close()' "$T/evil.tar.gz"
+CURL_URL='https://d.example.net/a.tar.gz?Expires=1&Signature=SECRET~x&Key-Pair-Id=K'
+course_fetch() { # course_fetch <free_gb> <url> [tarball]
+  ( set -euo pipefail; export PATH="$T/stub:$PATH" STUB_FREE_GB=$1 STUB_LOG="$T/curl.log" STUB_TAR=${3:-$T/course.tar.gz}
+    HOME="$T/course" COURSE_URL=$2
+    . "$ROOT/steps/lib.sh"; . "$ROOT/steps/course.sh"; course_files )
+}
+: > "$T/curl.log"; out=$(course_fetch 100 '' 2>&1); rc=$?
+check "course: no link and nothing installed fails" test "$rc" -ne 0
+check "course: asks for the link" grep -qi "link" <<<"$out"
+: > "$T/curl.log"; out=$(STUB_HTTP=403 course_fetch 100 "$CURL_URL" 2>&1); rc=$?
+check "course: 403 fails" test "$rc" -ne 0
+check "course: 403 says link expired" grep -q "link expired or wrong, copy a fresh one from the course page" <<<"$out"
+check "course: 403 leaves no marker" test ! -e "$T/course/opt/CarlaSimulator/.installed"
+rm -rf "$T/course"; : > "$T/curl.log"; out=$(course_fetch 5 "$CURL_URL" 2>&1); rc=$?
+check "course: low disk fails" test "$rc" -ne 0
+check "course: low disk states 10 GB" grep -q "10 GB" <<<"$out"
+check "course: low disk downloads nothing" test ! -s "$T/curl.log"
+rm -rf "$T/course"; : > "$T/curl.log"; out=$(course_fetch 100 "$CURL_URL" 2>&1); rc=$?
+check "course: installs" test "$rc" -eq 0
+check "course: curl got the exact link" grep -qF -- "$CURL_URL" "$T/curl.log"
+check "course: link signature never printed" bash -c '! grep -q SECRET <<<"$1"' _ "$out"
+check "course: host is shown" grep -q "d.example.net" <<<"$out"
+check "course: marker written" test -f "$T/course/opt/CarlaSimulator/.installed"
+check "course: simulator extracted" test -f "$T/course/opt/CarlaSimulator/CarlaUE4.sh"
+check "course: archive removed" bash -c '! ls "$1"/opt/CarlaUE4Ubuntu.tar.gz* 2>/dev/null' _ "$T/course"
+: > "$T/curl.log"; course_fetch 100 '' >/dev/null 2>&1; rc=$?
+check "course: rerun needs no link" test "$rc" -eq 0
+check "course: rerun downloads nothing" test ! -s "$T/curl.log"
+rm -rf "$T/course" "$T/evil"; out=$(course_fetch 100 "$CURL_URL" "$T/evil.tar.gz" 2>&1); rc=$?
+check "course: archive with ../ refused" test "$rc" -ne 0
+check "course: nothing written outside" test ! -e "$T/evil"
+check "course: refused archive leaves no marker" test ! -e "$T/course/opt/CarlaSimulator/.installed"
+rm -rf "$T/course"; mkdir -p "$T/course/opt"; cp "$T/course.tar.gz" "$T/course/opt/CarlaUE4Ubuntu.tar.gz.part"; : > "$T/curl.log"
+course_fetch 100 "$CURL_URL" >/dev/null 2>&1
+check "course: complete .part not requested again" bash -c '! grep -q -- "-C -" "$1"' _ "$T/curl.log"
+check "course: complete .part installed" test -f "$T/course/opt/CarlaSimulator/.installed"
+rm -rf "$T/course"; mkdir -p "$T/course/opt/CarlaSimulator"; echo half > "$T/course/opt/CarlaSimulator/CarlaUE4.sh"
+course_fetch 100 "$CURL_URL" >/dev/null 2>&1
+check "course: half extraction is redone" grep -qx x "$T/course/opt/CarlaSimulator/CarlaUE4.sh"
+check "url_host gives only the host" test "$( . steps/lib.sh; . steps/course.sh; url_host 'https://a.b.c/x?y=z' )" = a.b.c
 
 check "no history, caches or backups tracked" bash -c '! git ls-files | grep -E "zsh_history|zcompdump|\.bak"'
 
