@@ -9,7 +9,7 @@ check() { # check "name" cmd...
 }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 
-for f in setup.sh steps/*.sh bin/* tests/*.sh; do
+for f in setup.sh provision.sh steps/*.sh bin/* tests/*.sh; do
   [ -e "$f" ] && check "syntax $f" bash -n "$f"
 done
 
