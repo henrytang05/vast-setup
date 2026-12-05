@@ -16,7 +16,7 @@ check "python modules" py 'import carla, numpy, networkx, shapely, pygame, cv2, 
 check "carla agents" py 'from agents.navigation.global_route_planner import GlobalRoutePlanner'
 
 for c in "nvim --version" "tmux -V" "zsh --version" "sesh --version" "gum --version" \
-         "fzf --version" "starship --version" "atuin --version" "eza --version"; do
+         "fzf --version" "starship --version" "atuin --version" "eza --version" "btop --version"; do
   check "${c%% *}" $c
 done
 
@@ -33,7 +33,7 @@ check "tmux panes start zsh" bash -c '
 
 # Neovim with the user's config
 for c in rg fd lazygit tree-sitter npm cargo fortune cowsay; do
-  check "nvim needs $c" bash -c 'PATH=$PATH:/usr/games; command -v "$1"' _ "$c"
+  check "nvim needs $c" bash -c 'PATH=$PATH:/usr/games:$HOME/.cargo/bin; command -v "$1"' _ "$c"
 done
 check "tree-sitter runs" tree-sitter --version
 check "nvim starts with the config, no errors" bash -c '

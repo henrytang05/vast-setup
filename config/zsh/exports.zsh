@@ -48,3 +48,6 @@ setopt HIST_FIND_NO_DUPS         # Do not display a line previously found.
 setopt HIST_SAVE_NO_DUPS         # Don't write duplicate entries in the history file.
 setopt HIST_REDUCE_BLANKS        # Remove superfluous blanks before recording entry.
 setopt HIST_IGNORE_SPACE
+
+# Course user: the Coursera CARLA client needs Python 3.6 (setup-course.sh puts it here).
+if [[ -x ~/opt/py36/bin/python ]]; then path=(~/opt/py36/bin $path); fi

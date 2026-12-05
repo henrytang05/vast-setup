@@ -30,7 +30,16 @@ install_nvim_tools() {
     mv /usr/local/bin/tree-sitter.tmp /usr/local/bin/tree-sitter
   fi
   as_user install_rust
-  for b in cargo rustc rustup; do ln -sfn "$ENV_HOME/.cargo/bin/$b" "/usr/local/bin/$b"; done
+  fix_rust_links
+}
+
+# Each user has their own Rust in ~/.cargo (on PATH through exports.zsh). Older setups
+# linked carla's into /usr/local/bin, which other users cannot read: remove those links.
+fix_rust_links() { # [DIR]
+  local dir=${1:-/usr/local/bin} b
+  for b in cargo rustc rustup; do
+    if [ -L "$dir/$b" ]; then rm -f "$dir/$b"; fi
+  done
 }
 
 install_rust() { # as carla; CodeSnap is built with cargo
@@ -51,7 +60,8 @@ install_nvim_plugins() {
   sum=$(sha256sum "$ROOT/config/nvim/lazy-lock.json" | awk '{print $1}')
   [ "$(cat "$marker" 2>/dev/null)" = "$sum" ] && return 0
   log "installing Neovim plugins (takes a few minutes)"
-  nvim --headless "+Lazy! restore" +qa </dev/null
+  # Plugin builds (CodeSnap) need this user's cargo.
+  PATH="$HOME/.cargo/bin:$PATH" nvim --headless "+Lazy! restore" +qa </dev/null
   # lazy may rewrite the lock file while installing; put the pinned one back.
   cp "$ROOT/config/nvim/lazy-lock.json" "$HOME/.config/nvim/lazy-lock.json"
   mkdir -p "$(dirname "$marker")"

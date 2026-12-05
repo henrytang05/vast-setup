@@ -35,7 +35,7 @@ fzf_new_enough() { # the zsh config needs `fzf --zsh`, added in 0.48
 
 step_tools() {
   local tag
-  apt_ensure eza zoxide trash-cli
+  apt_ensure eza zoxide trash-cli btop
   install_neovim
   if ! fzf_new_enough; then
     tag=$(latest_tag junegunn/fzf)

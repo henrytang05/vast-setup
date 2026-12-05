@@ -175,6 +175,30 @@ check "as_user passes failure through" test "$rc" -ne 0
 check "no carla-specific helper left" bash -c '! grep -rnE "as_carla|own_by_carla|CARLA_USER|CARLA_HOME" steps setup.sh'
 check "setup runs the user step before python" grep -q "STEPS=(system user python" setup.sh
 
+# --- shared zsh config: each user's own Python
+mkdir -p "$T/p1/opt/py36/bin" "$T/p2"; printf '#!/bin/sh\n' > "$T/p1/opt/py36/bin/python"; chmod +x "$T/p1/opt/py36/bin/python"
+pypath() { HOME=$1 zsh -f -c 'source config/zsh/exports.zsh; print -r -- ${path[1]}'; }
+check "py36 first on PATH when it exists" test "$(pypath "$T/p1")" = "$T/p1/opt/py36/bin"
+check "no py36 on PATH when it is missing" bash -c '[[ "$(HOME=$1 zsh -f -c "source config/zsh/exports.zsh; print -r -- \$path[1]")" != */opt/py36/bin ]]' _ "$T/p2"
+evals_err=$(HOME=$T/p2 zsh -f -c 'for c in zoxide fzf starship atuin; do eval "$c() { :; }"; done; source config/zsh/evals.zsh' 2>&1 >/dev/null); rc=$?
+check "evals without a venv: exits 0" test "$rc" -eq 0
+check "evals without a venv: no errors" test -z "$evals_err"
+check "no py36 alias" bash -c '! grep -q py36 config/zsh/aliases.zsh'
+
+# --- rust belongs to each user: stale /usr/local/bin links into carla's home go away
+mkdir -p "$T/rb"; for b in cargo rustc rustup; do ln -sfn "/nonexistent/.cargo/bin/$b" "$T/rb/$b"; done; echo keep > "$T/rb/other"
+( set -euo pipefail; . steps/lib.sh; . steps/nvim.sh; fix_rust_links "$T/rb" ) >/dev/null 2>&1
+check "stale rust links removed" bash -c '! ls "$1"/cargo "$1"/rustc "$1"/rustup 2>/dev/null' _ "$T/rb"
+check "other files kept" test -f "$T/rb/other"
+check "tools installs btop" grep -q btop steps/tools.sh
+check "check covers btop" grep -q '"btop --version"' tests/check.sh
+
+# --- zsh config without VENV makes no venv link (course user)
+mkdir -p "$T/zc/.local/share/zap/.git"
+( set -euo pipefail; export HOME="$T/zc" VENV=; . steps/lib.sh; . steps/shell.sh; install_zsh_config ) >/dev/null 2>&1; rc=$?
+check "zsh config without VENV installs" test "$rc" -eq 0
+check "zsh config without VENV: no venv link" bash -c '[ ! -e "$1" ] && [ ! -L "$1" ]' _ "$T/zc/.venv/base/.venv"
+
 check "no history, caches or backups tracked" bash -c '! git ls-files | grep -E "zsh_history|zcompdump|\.bak"'
 
 echo "failures: $FAILS"

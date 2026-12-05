@@ -20,12 +20,14 @@ install_zsh_config() {
   done
   install_config "$ROOT/config/zshenv" "$HOME/.zshenv"
   install_config "$ROOT/config/starship.toml" "$HOME/.config/starship.toml"
-  mkdir -p "$HOME/.config/.zsh_env" "$HOME/.config/git" "$HOME/.venv/base"
+  mkdir -p "$HOME/.config/.zsh_env" "$HOME/.config/git"
   # The config points GIT_CONFIG_GLOBAL here.
   if [ ! -e "$HOME/.config/git/.gitconfig" ] && [ -f "$HOME/.gitconfig" ]; then
     ln -s "$HOME/.gitconfig" "$HOME/.config/git/.gitconfig"
   fi
-  # The config activates ~/.venv/base/.venv.
+  # The config activates ~/.venv/base/.venv when it exists. Only setup.sh has a VENV.
+  [ -n "${VENV:-}" ] || return 0
+  mkdir -p "$HOME/.venv/base"
   if [ -L "$HOME/.venv/base/.venv" ] || [ ! -e "$HOME/.venv/base/.venv" ]; then
     ln -sfn "$VENV" "$HOME/.venv/base/.venv"
   else

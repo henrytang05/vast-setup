@@ -18,4 +18,5 @@ eval "$(starship init zsh)"
 
 eval "$(atuin init zsh --disable-up-arrow)"
 # eval $(thefuck --alias)
-source ~/.venv/base/.venv/bin/activate
+# The carla user has the CARLA 0.9.15 venv; the course user does not.
+if [[ -f ~/.venv/base/.venv/bin/activate ]]; then source ~/.venv/base/.venv/bin/activate; fi
