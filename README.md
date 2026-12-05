@@ -1,7 +1,12 @@
 # vast-setup
 
-Sets up a vast.ai box (Ubuntu 24.04, NVIDIA GPU, root) with Python 3.10, PyTorch,
+Sets up a vast.ai box (Ubuntu 24.04, NVIDIA GPU) with Python 3.10, PyTorch,
 CARLA 0.9.15, uv, Neovim, tmux and zsh.
+
+Setup runs as root, but the environment is for a user called **carla**: zsh,
+tmux, Neovim, Rust and the Python venv are set up in `/home/carla`, and you log
+in as carla. carla gets root's SSH keys and passwordless `sudo`. Root's own
+shell and config are not changed.
 
 ## Set up a box
 
@@ -16,8 +21,10 @@ minutes. Template settings: copy of the NVIDIA CUDA template, plus
 
 Then on the Mac:
 
-    ssh box
+    ssh root@box   # carla does not exist until setup has run
     tail -f /var/log/portal/provisioning.log     # watch setup; ends with the time table
+
+After setup, log in with `ssh box` (as carla).
 
 `box` is a host in `~/.ssh/config` that forwards your SSH agent (for GitHub) and
 port 6080 (the desktop), and adds your key to the agent by itself. Update its
@@ -25,7 +32,7 @@ port 6080 (the desktop), and adds your key to the agent by itself. Update its
 
     Host box
         HostName <ip>
-        User root
+        User carla
         Port <port>
         IdentityFile ~/.ssh/id_ed25519
         ForwardAgent yes
@@ -40,11 +47,13 @@ port 6080 (the desktop), and adds your key to the agent by itself. Update its
 Without the template, on the box:
 
     git clone https://github.com/henrytang05/vast-setup /workspace/vast-setup
-    cd /workspace/vast-setup && ./setup.sh   # --maps adds the extra maps (7.4 GB)
+    cd /workspace/vast-setup && ./setup.sh   # as root; --maps adds the extra maps (7.4 GB)
 
-Run `./setup.sh` again at any time; finished steps are skipped. The first run
-downloads CARLA (8.4 GB) and needs 40 GB free (55 GB with maps). Then log out
-and back in to get zsh.
+Run `./setup.sh` again at any time (as root, or `sudo ./setup.sh` as carla);
+finished steps are skipped. Keep the repo where carla can read it, such as
+`/workspace`, not `/root`. The first run downloads CARLA (8.4 GB) and needs 40 GB
+free (55 GB with maps). On a box set up before the carla user existed, the run
+rebuilds `/workspace/venv` for carla (the old one used root's Python).
 
 Anyone who controls the rented host can use a forwarded key while you are
 connected. Use `ssh -o ForwardAgent=no box` when you do not need GitHub.
@@ -74,7 +83,7 @@ Other examples in the same folder: `python no_rendering_mode.py` (top-down map),
 `python generate_traffic.py` (add cars and people). Stop CARLA with
 `carla-server stop`, the desktop with `carla-view stop`.
 
-The Python environment is `/workspace/venv` (zsh activates it).
+The Python environment is `/workspace/venv`, owned by carla (zsh activates it).
 
 ## Watch from the Mac
 

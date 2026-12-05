@@ -29,10 +29,13 @@ install_nvim_tools() {
     chmod 755 /usr/local/bin/tree-sitter.tmp
     mv /usr/local/bin/tree-sitter.tmp /usr/local/bin/tree-sitter
   fi
-  if [ ! -x "$HOME/.cargo/bin/cargo" ]; then # CodeSnap is built with cargo
-    curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path
-  fi
-  for b in cargo rustc rustup; do ln -sfn "$HOME/.cargo/bin/$b" "/usr/local/bin/$b"; done
+  as_carla install_rust
+  for b in cargo rustc rustup; do ln -sfn "$CARLA_HOME/.cargo/bin/$b" "/usr/local/bin/$b"; done
+}
+
+install_rust() { # as carla; CodeSnap is built with cargo
+  [ -x "$HOME/.cargo/bin/cargo" ] && return 0
+  curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path
 }
 
 install_nvim_config() {
@@ -57,6 +60,6 @@ install_nvim_plugins() {
 
 step_nvim() {
   install_nvim_tools
-  install_nvim_config
-  install_nvim_plugins
+  as_carla install_nvim_config
+  as_carla install_nvim_plugins
 }

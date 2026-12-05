@@ -2,6 +2,7 @@
 # Verify a set-up box. Run on the box: bash tests/check.sh
 VENV=${VENV:-/workspace/venv}
 FAILS=0
+CHECK_LOG=/tmp/carla-check-$(id -un).log
 check() { # check "name" cmd...
   local name=$1 out; shift
   if out=$("$@" 2>&1); then echo "ok   $name"
@@ -47,7 +48,7 @@ check "nvim plugins installed" bash -c '
 # CARLA: leave a server that is already running alone.
 started=0
 if [ -z "$(ss -Hltn 'sport = :2000')" ] && ! pgrep -u carla -f CarlaUE4 >/dev/null 2>&1; then
-  carla-server > /tmp/carla-check.log 2>&1 &
+  carla-server > "$CHECK_LOG" 2>&1 &
   started=1
 fi
 check "carla server answers, version 0.9.15" py '
@@ -62,7 +63,7 @@ while True:
         time.sleep(3)
 assert v == "0.9.15", v
 '
-[ "$started" -eq 1 ] && { carla-server stop >/dev/null; tail -n 5 /tmp/carla-check.log; }
+[ "$started" -eq 1 ] && { carla-server stop >/dev/null; tail -n 5 "$CHECK_LOG"; }
 
 view_was_up=$(ss -Hltn 'sport = :6080')
 check "desktop starts" carla-view

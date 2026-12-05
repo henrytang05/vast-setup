@@ -8,7 +8,7 @@ else
   C_RESET= C_BOLD= C_DIM= C_RED= C_GREEN=
   STEP_COLORS=('')
 fi
-STEP_COLOR=
+STEP_COLOR=${STEP_COLOR:-}   # passed in when a step runs as carla
 
 # The arrow takes the color of the step that is running, so each line shows its phase.
 log() { printf '%s==>%s %s\n' "$STEP_COLOR" "$C_RESET" "$*"; }
@@ -44,6 +44,31 @@ print_summary() {
   printf '  %s%-10s %8s%s\n' "$C_BOLD" total "$(fmt_secs "$total")" "$C_RESET"
 }
 have() { command -v "$1" >/dev/null 2>&1; }
+
+# The environment (shell, editor, Python, CARLA) belongs to this user, not root.
+CARLA_USER=${CARLA_USER:-carla}
+CARLA_HOME=${CARLA_HOME:-/home/$CARLA_USER}
+
+# Give DIR and everything in it to carla. Only touches files carla does not own yet,
+# so a rerun over a big folder is quick.
+own_by_carla() { # DIR
+  find "$1" ! -user "$CARLA_USER" -exec chown -h "$CARLA_USER:" {} +
+}
+
+# Run a step function (or a command) as the carla user, with carla's HOME.
+# The step files are sourced again in that shell, so their functions are there.
+as_carla() { # FUNCTION [ARGS]
+  runuser -u "$CARLA_USER" -- env \
+    -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_CACHE_HOME -u XDG_STATE_HOME \
+    -u XDG_RUNTIME_DIR -u ZDOTDIR -u TMUX -u TMUX_PANE \
+    HOME="$CARLA_HOME" USER="$CARLA_USER" LOGNAME="$CARLA_USER" SHELL="$(command -v zsh || echo /bin/bash)" \
+    ROOT="$ROOT" WS="${WS:-}" VENV="${VENV:-}" CARLA_DIR="${CARLA_DIR:-}" MAPS="${MAPS:-0}" \
+    STEP_COLOR="$STEP_COLOR" \
+    bash -c 'set -euo pipefail; cd "$HOME"
+      . "$ROOT/steps/lib.sh"
+      for f in "$ROOT"/steps/*.sh; do . "$f"; done
+      "$@"' as_carla "$@"
+}
 
 # Copy SRC to DEST. Identical: do nothing. Different: keep the first original as DEST.bak.
 install_config() {

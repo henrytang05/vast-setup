@@ -4,6 +4,7 @@
 set -euo pipefail
 VNC_PORT=5901
 WEB_PORT=6080
+LOG=/tmp/carla-view-$(id -un)
 
 listening() { [ -n "$(ss -Hltn "sport = :$1")" ]; }
 background() { # LOG cmd...
@@ -28,22 +29,22 @@ fi
 started=0
 if ! listening "$VNC_PORT"; then
   # No password: only reachable from the box itself, so SSH is the lock.
-  background /tmp/carla-view-xvnc.log Xvnc :1 -geometry 1280x720 -depth 24 \
+  background "$LOG-xvnc.log" Xvnc :1 -geometry 1280x720 -depth 24 \
     -rfbport "$VNC_PORT" -localhost -nolisten tcp -SecurityTypes None
-  wait_for "$VNC_PORT" /tmp/carla-view-xvnc.log
-  DISPLAY=:1 background /tmp/carla-view-openbox.log openbox
+  wait_for "$VNC_PORT" "$LOG-xvnc.log"
+  DISPLAY=:1 background "$LOG-openbox.log" openbox
   started=1
 fi
 if ! listening "$WEB_PORT"; then
-  background /tmp/carla-view-novnc.log websockify --web /usr/share/novnc \
+  background "$LOG-novnc.log" websockify --web /usr/share/novnc \
     "127.0.0.1:$WEB_PORT" "127.0.0.1:$VNC_PORT"
-  wait_for "$WEB_PORT" /tmp/carla-view-novnc.log
+  wait_for "$WEB_PORT" "$LOG-novnc.log"
   started=1
 fi
 [ "$started" -eq 1 ] || echo "Desktop is already running."
 
 cat <<MSG
-Browser: connect with  ssh -A -L $WEB_PORT:localhost:$WEB_PORT box
+Browser: connect with  ssh -L $WEB_PORT:localhost:$WEB_PORT box
          then open     http://localhost:$WEB_PORT/vnc.html
 Run CARLA windows with DISPLAY=:1 (the zsh default).
 MSG

@@ -51,12 +51,12 @@ install_tmux_config() {
   tmux kill-session -t vast-setup
 }
 
-step_shell() {
+shell_config() { # as carla
   install_zsh_config
   install_tmux_config
   # First interactive start makes Zap download the plugins.
   zsh -ic true </dev/null || log "warning: zsh reported errors on first start"
-  if [ "$(getent passwd root | cut -d: -f7)" != "$(command -v zsh)" ]; then
-    chsh -s "$(command -v zsh)" root
-  fi
 }
+
+# carla's login shell is set to zsh in the user step.
+step_shell() { as_carla shell_config; }

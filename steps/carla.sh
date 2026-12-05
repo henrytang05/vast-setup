@@ -61,15 +61,6 @@ carla_files() {
   fi
 }
 
-# CARLA refuses to run as root.
-carla_user() {
-  local g
-  id carla >/dev/null 2>&1 || useradd --create-home --shell /bin/bash carla
-  for g in video render; do
-    if getent group "$g" >/dev/null; then usermod -aG "$g" carla; fi
-  done
-  chown -R carla: "$CARLA_DIR"
-}
 
 # Make CARLA's `agents` package importable.
 carla_agents_path() {
@@ -80,6 +71,6 @@ carla_agents_path() {
 
 step_carla() {
   carla_files
-  carla_user
-  carla_agents_path
+  own_by_carla "$CARLA_DIR"
+  as_carla carla_agents_path
 }

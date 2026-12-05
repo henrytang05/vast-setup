@@ -6,7 +6,7 @@ A private GitHub repo `henrytang05/vast-setup`. On the SSH box:
     git clone git@github.com:henrytang05/vast-setup.git
     cd vast-setup && ./setup.sh
 
-Target: vast.ai base image, Ubuntu 24.04, x86_64, NVIDIA GPU, root login.
+Target: vast.ai base image, Ubuntu 24.04, x86_64, NVIDIA GPU. `setup.sh` runs as root; the environment is set up for a `carla` user (root's SSH keys, passwordless sudo, zsh), and you work as carla.
 
 ## Approaches
 - **A. Clone on the box, run `./setup.sh` (chosen).** Simple and easy to edit. The box needs GitHub access (`ssh -A`).

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Set up a vast.ai box for CARLA 0.9.15. Safe to run again.
+# Runs as root; the environment is set up for the "carla" user.
 # Usage: ./setup.sh [--maps]
 set -euo pipefail
 
@@ -20,7 +21,7 @@ if [ "$(uname -sm)" != "Linux x86_64" ] || [ "$(id -u)" -ne 0 ]; then
   exit 1
 fi
 
-STEPS=(system python carla tools nvim shell desktop check)
+STEPS=(system user python carla tools nvim shell desktop check)
 . "$ROOT/steps/lib.sh"
 for s in "${STEPS[@]}"; do . "$ROOT/steps/$s.sh"; done
 

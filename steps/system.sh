@@ -1,7 +1,7 @@
 # apt packages: CARLA runtime libraries and basic tools.
 SYSTEM_PACKAGES=(
   libomp5 libvulkan1 vulkan-tools libsdl2-2.0-0 xdg-user-dirs libjpeg-turbo8 libtiff6
-  git curl ca-certificates tmux zsh ffmpeg jq iproute2
+  git curl ca-certificates tmux zsh ffmpeg jq iproute2 sudo
 )
 
 # Install only the packages that are missing.
