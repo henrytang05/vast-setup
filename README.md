@@ -1,14 +1,6 @@
 # vast-setup
 
-Sets up a vast.ai box (Ubuntu 24.04, NVIDIA GPU) with Python 3.10, PyTorch,
-CARLA 0.9.15, uv, Neovim, tmux and zsh.
-
-Setup runs as root, but the environment is for a user called **carla**: zsh,
-tmux, Neovim, Rust and the Python venv are set up in `/home/carla`, and you log
-in as carla. carla gets root's SSH keys and passwordless `sudo`. Root's own
-shell and config are not changed.
-
-## Two environments, two users
+Sets up a vast.ai box (Ubuntu 24.04, NVIDIA GPU) for CARLA, as one or two users:
 
 | Script | User | What you get |
 |---|---|---|
@@ -16,30 +8,54 @@ shell and config are not changed.
 | `./setup-course.sh '<link>'` | `course` | The Coursera course's CARLA 0.8.4 in `~/opt/CarlaSimulator`, Python 3.6 |
 
 Both users get the same zsh, tmux, Neovim, btop and atuin setup, root's SSH
-keys and passwordless `sudo`. The two do not depend on each other: run either,
-or both in any order. Each script is safe to run again; it only does what is
-missing.
+keys and passwordless `sudo`. Setup runs as root; root's own shell and config
+are not changed. The two do not depend on each other: run either, or both in any
+order. Each script is safe to run again; it only does what is missing.
 
-## Set up a box
+## New instance: what to do
 
-Launch an instance from a plain vast.ai template (x86_64, NVIDIA GPU, 100 GB
-disk). Then, as root on the box:
+1. **Rent the box.** On vast.ai pick a plain template (e.g. NVIDIA CUDA,
+   Ubuntu 24.04), an x86_64 machine with an NVIDIA GPU, and at least 100 GB of
+   disk. Nothing runs at boot. When it is up, note the IP and SSH port from
+   the instance's **Connect** button.
 
-    git clone https://github.com/henrytang05/vast-setup /workspace/vast-setup
-    cd /workspace/vast-setup
-    ./setup.sh                      # carla: CARLA 0.9.15 (--maps adds 7.4 GB of maps)
-    ./setup-course.sh '<link>'      # course: the Coursera environment
+2. **Point your Mac at it.** In `~/.ssh/config`, set `HostName` and `Port` in
+   both `box` and `box-course` (blocks below) to the new IP and port.
 
-Keep the repo in `/workspace`, not `/root`: the steps run as carla or course,
-who cannot read `/root`. Both scripts end with a check and a time table.
+3. **Log in as root** (the users do not exist yet):
 
-`./setup.sh` downloads CARLA (8.4 GB) and needs 40 GB free (55 GB with maps).
-On a box set up before the carla user existed, it rebuilds `/workspace/venv`
-for carla (the old one used root's Python).
+       ssh root@box
 
-`box` is a host in `~/.ssh/config` that forwards your SSH agent (for GitHub) and
-port 6080 (the desktop), and adds your key to the agent by itself. Update its
-`HostName` and `Port` for each new instance:
+4. **Get the repo** into `/workspace`, not `/root` (the setup runs as carla or
+   course, who cannot read `/root`; the scripts refuse to start from there):
+
+       git clone https://github.com/henrytang05/vast-setup /workspace/vast-setup
+       cd /workspace/vast-setup
+
+5. **Run the setup you need** (each about 5-10 minutes, ends with a check and a
+   time table):
+
+       ./setup.sh                      # carla: CARLA 0.9.15 (--maps adds 7.4 GB of maps)
+       ./setup-course.sh '<link>'      # course: the Coursera environment
+
+   For the course, first copy a fresh download link: on the course page,
+   right-click the `CarlaUE4Ubuntu.tar.gz` download and copy the link. It
+   expires after about a day; keep the single quotes (it contains `&`).
+
+6. **Log in as the user** from a new Mac terminal: `ssh box` (carla) or
+   `ssh box-course` (course). From root, `su - carla` / `su - course` also works.
+
+7. **Once per user, per box:** `atuin login` (shell history sync), and in
+   Neovim `:Copilot auth`.
+
+Disk: `./setup.sh` downloads CARLA (8.4 GB) and needs 40 GB free (55 GB with
+maps); `./setup-course.sh` needs 10 GB. On a box set up before the carla user
+existed, `./setup.sh` rebuilds `/workspace/venv` for carla.
+
+### SSH config on the Mac
+
+`box` forwards your SSH agent (for GitHub) and port 6080 (the desktop), and adds
+your key to the agent by itself. Only `HostName` and `Port` change per instance.
 
     Host box
         HostName <ip>
@@ -55,8 +71,20 @@ port 6080 (the desktop), and adds your key to the agent by itself. Update its
         ServerAliveCountMax 4
         SetEnv TERM=xterm-256color
 
-For the course user, add a second host with `User course` (same `HostName`
-and `Port`), or `su - course` from root.
+    Host box-course
+        HostName <ip>
+        User course
+        Port <port>
+        IdentityFile ~/.ssh/id_ed25519
+        AddKeysToAgent yes
+        UseKeychain yes
+        LocalForward 6080 localhost:6080
+        ServerAliveInterval 30
+        ServerAliveCountMax 4
+        SetEnv TERM=xterm-256color
+
+Only one session can hold port 6080 at a time; a second one prints "Address
+already in use" and works otherwise.
 
 Anyone who controls the rented host can use a forwarded key while you are
 connected. Use `ssh -o ForwardAgent=no box` when you do not need GitHub.
